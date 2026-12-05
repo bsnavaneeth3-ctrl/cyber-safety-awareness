@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en" data-font-size="normal" data-contrast="standard">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SafeShield — Cyber Safety &amp; Digital Fraud Awareness</title>
+  <meta
+    name="description"
+    content="Interactive cyber safety and digital fraud awareness platform helping students and senior citizens recognize online scams, check suspicious links, and practice safe digital habits."
+  />
+  <link rel="stylesheet" href="styles.css" />
+  <script defer src="data.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <!-- Accessibility & Quick Help Top Bar -->
+  <div class="utility-bar" role="region" aria-label="Accessibility and quick helpline">
+    <div class="container utility-inner">
+      <div class="utility-helpline">
+        <span class="pulse-dot" aria-hidden="true"></span>
+        <span><strong>Suspect fraud right now?</strong> Freeze your bank card immediately &amp; call your national cyber helpline (e.g., <strong>1930</strong> in India).</span>
+        <a href="#emergency" class="utility-link">Emergency Steps &rarr;</a>
+      </div>
+      <div class="a11y-controls" role="group" aria-label="Display and reading preferences">
+        <span class="a11y-label">Text size:</span>
+        <button type="button" class="a11y-btn is-active" data-size="normal" aria-pressed="true" title="Standard text size">A</button>
+        <button type="button" class="a11y-btn" data-size="large" aria-pressed="false" title="Large text size">A+</button>
+        <button type="button" class="a11y-btn" data-size="xlarge" aria-pressed="false" title="Extra large text size">A++</button>
+        <button type="button" id="contrast-toggle" class="a11y-btn" aria-pressed="false" title="Toggle high contrast mode">High Contrast</button>
+        <button type="button" id="test-speech-btn" class="a11y-btn" title="Test read-aloud audio">Test Audio</button>
+        <button type="button" id="stop-speech-btn" class="a11y-btn hidden" aria-label="Stop reading aloud">Stop Audio</button>
+      </div>
+    </div>
+    <div id="speech-banner" class="speech-banner hidden" role="status" aria-live="polite"></div>
+  </div>
+
+  <!-- Main Navigation -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#top" class="brand" aria-label="SafeShield Home">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            <path d="m9 12 2 2 4-4" />
+          </svg>
+        </span>
+        <span class="brand-text">
+          <strong>SafeShield</strong>
+          <small>Cyber Safety &amp; Fraud Awareness</small>
+        </span>
+      </a>
+
+      <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="primary-nav" aria-label="Toggle navigation menu">
+        <span></span><span></span><span></span>
+      </button>
+
+      <nav id="primary-nav" class="primary-nav" aria-label="Primary navigation">
+        <a href="#scams">Common Scams</a>
+        <a href="#simulator">Spot the Scam</a>
+        <a href="#checker">Message Checker</a>
+        <a href="#practices">Safe Practices</a>
+        <a href="#quiz">Safety Quiz</a>
+        <a href="#emergency" class="nav-cta">Emergency Help</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <!-- Hero Section -->
+    <section id="top" class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="audience-switcher" role="group" aria-label="Choose learning focus">
+            <span class="switcher-label">Tailor guide for:</span>
+            <button type="button" class="audience-pill is-active" data-audience="all" aria-pressed="true">Everyone</button>
+            <button type="button" class="audience-pill" data-audience="student" aria-pressed="false">Students &amp; Youth</button>
+            <button type="button" class="audience-pill" data-audience="senior" aria-pressed="false">Senior Citizens</button>
+          </div>
+
+          <h1 id="hero-title">Stay One Step Ahead of Online Scams.</h1>
+          <p id="hero-subtitle" class="hero-lead">
+            Clear, practical training designed for <strong>students</strong> and <strong>senior citizens</strong>.
+            Learn how digital fraud works, practice spotting fake messages safely, and protect your accounts in minutes.
+          </p>
+
+          <div class="hero-actions">
+            <a href="#simulator" class="btn btn-primary">Try "Spot the Scam" Simulator</a>
+            <a href="#checker" class="btn btn-secondary">Check a Suspicious Message</a>
+            <button type="button" class="btn btn-ghost read-btn" id="hero-read-btn" aria-label="Read introduction aloud">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+              </svg>
+              Listen
+            </button>
+          </div>
+
+          <div class="golden-rules" aria-label="Three golden rules of cyber safety">
+            <div class="rule-chip">
+              <strong>Rule 1:</strong> No bank or police officer asks for your OTP, PIN, or CVV.
+            </div>
+            <div class="rule-chip">
+              <strong>Rule 2:</strong> Urgency &amp; fear ("account blocked in 2 hours") are classic scam traps.
+            </div>
+            <div class="rule-chip">
+              <strong>Rule 3:</strong> Pause, hang up, and verify using the official number or website.
+            </div>
+          </div>
+        </div>
+
+        <aside class="hero-dashboard" aria-label="Your safety progress summary">
+          <div class="dashboard-card">
+            <div class="dashboard-header">
+              <h2>Your Cyber Safety Readiness</h2>
+              <span class="badge-pill" id="audience-badge">All Tracks</span>
+            </div>
+
+            <div class="stat-row">
+              <div class="stat-box">
+                <span class="stat-value" id="stat-checklist">0 / 10</span>
+                <span class="stat-label">Safe Habits Checked</span>
+              </div>
+              <div class="stat-box">
+                <span class="stat-value" id="stat-sim">0 / 6</span>
+                <span class="stat-label">Scams Spotted</span>
+              </div>
+              <div class="stat-box">
+                <span class="stat-value" id="stat-quiz">—</span>
+                <span class="stat-label">Quiz Score</span>
+              </div>
+            </div>
+
+            <div class="progress-wrap">
+              <div class="progress-meta">
+                <span>Overall Readiness</span>
+                <strong id="overall-progress-pct">0%</strong>
+              </div>
+              <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="overall-progressbar">
+                <div class="progress-fill" id="overall-progress-fill" style="width: 0%;"></div>
+              </div>
+            </div>
+
+            <div class="quick-links-box">
+              <p class="quick-links-title">Recommended Next Step</p>
+              <p id="recommended-tip" class="recommended-tip">
+                Start with the interactive "Spot the Scam" simulator to test your instincts on real-world SMS and WhatsApp tricks.
+              </p>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Common Online Scams Library -->
+    <section id="scams" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">Scam Encyclopedia</span>
+            <h2>Common Online Scams &amp; How They Work</h2>
+            <p class="section-desc">
+              Select a scam card to see a real example, warning signs, and exactly what to do. Filter by category or search below.
+            </p>
+          </div>
+          <div class="search-box">
+            <label for="scam-search" class="sr-only">Search scams</label>
+            <input type="search" id="scam-search" placeholder="Search scams (e.g. OTP, job, KYC, arrest)..." />
+          </div>
+        </div>
+
+        <div class="filter-bar" role="tablist" aria-label="Filter scams by category">
+          <button type="button" class="filter-tab is-active" data-category="all" role="tab" aria-selected="true">All Scams</button>
+          <button type="button" class="filter-tab" data-category="financial" role="tab" aria-selected="false">Financial &amp; UPI</button>
+          <button type="button" class="filter-tab" data-category="impersonation" role="tab" aria-selected="false">Impersonation &amp; Calls</button>
+          <button type="button" class="filter-tab" data-category="phishing" role="tab" aria-selected="false">Phishing &amp; Links</button>
+          <button type="button" class="filter-tab" data-category="student" role="tab" aria-selected="false">Student &amp; Job Scams</button>
+          <button type="button" class="filter-tab" data-category="senior" role="tab" aria-selected="false">Senior-Targeted</button>
+        </div>
+
+        <div id="scams-grid" class="cards-grid" aria-live="polite"></div>
+        <p id="scams-empty" class="empty-state hidden">No scams matched your filter. Try clearing the search box or choosing "All Scams".</p>
+      </div>
+    </section>
+
+    <!-- Interactive "Spot the Scam" Simulator -->
+    <section id="simulator" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">Hands-On Practice</span>
+            <h2>"Spot the Scam" Interactive Inbox</h2>
+            <p class="section-desc">
+              Examine each realistic SMS, WhatsApp message, email, or phone script. Decide whether it is a <strong>Scam</strong> or <strong>Legitimate</strong>—no real money or data is at risk.
+            </p>
+          </div>
+          <div class="sim-controls">
+            <span class="sim-counter" id="sim-counter">Scenario 1 of 6</span>
+            <button type="button" class="btn btn-secondary btn-sm" id="sim-reset-btn">Restart Practice</button>
+          </div>
+        </div>
+
+        <div class="simulator-layout">
+          <div class="phone-mockup" aria-label="Simulated message preview">
+            <div class="phone-topbar">
+              <span class="channel-badge" id="sim-channel">SMS</span>
+              <span class="target-badge" id="sim-target">For Everyone</span>
+            </div>
+            <div class="message-meta">
+              <div><strong>From:</strong> <span id="sim-sender" class="mono"></span></div>
+              <div id="sim-subject-row" class="hidden"><strong>Subject:</strong> <span id="sim-subject"></span></div>
+            </div>
+            <div class="message-bubble" id="sim-body"></div>
+
+            <div class="sim-actions" id="sim-actions">
+              <button type="button" class="btn btn-danger" id="btn-mark-scam">
+                This is a Scam
+              </button>
+              <button type="button" class="btn btn-safe" id="btn-mark-safe">
+                Looks Legitimate
+              </button>
+              <button type="button" class="btn btn-ghost read-btn" id="sim-read-btn" aria-label="Read scenario aloud">
+                Listen
+              </button>
+            </div>
+          </div>
+
+          <div class="sim-feedback-panel" id="sim-feedback-panel" aria-live="polite">
+            <div id="sim-placeholder" class="sim-placeholder">
+              <h3>How to inspect this message</h3>
+              <ul class="inspect-tips">
+                <li>Check the <strong>sender address or domain</strong> carefully for extra words or misspellings.</li>
+                <li>Look for <strong>artificial urgency</strong> ("within 30 minutes", "legal action").</li>
+                <li>Ask: Is it asking for an <strong>OTP, PIN, payment, or remote app</strong>?</li>
+              </ul>
+              <p class="muted-note">Choose <strong>"This is a Scam"</strong> or <strong>"Looks Legitimate"</strong> to reveal the full breakdown.</p>
+            </div>
+
+            <div id="sim-result" class="sim-result hidden">
+              <div class="result-banner" id="sim-result-banner"></div>
+              <p id="sim-explanation" class="result-explanation"></p>
+              <h4>Key Clues to Notice:</h4>
+              <ul id="sim-clues" class="clue-list"></ul>
+              <div class="result-footer">
+                <button type="button" class="btn btn-primary" id="sim-next-btn">Next Scenario &rarr;</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Suspicious Message & Link Checker -->
+    <section id="checker" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">Red-Flag Analyzer</span>
+            <h2>Suspicious Message &amp; Link Checker</h2>
+            <p class="section-desc">
+              Paste a suspicious SMS, WhatsApp text, email excerpt, or website link below to scan for common fraud signals (runs 100% locally in your browser—nothing is uploaded).
+            </p>
+          </div>
+        </div>
+
+        <div class="checker-grid">
+          <div class="checker-input-card">
+            <label for="checker-input" class="input-label">Paste message or URL to inspect:</label>
+            <textarea
+              id="checker-input"
+              rows="6"
+              placeholder="Example: Dear customer, your bank KYC is expired! Update now at http://sbi-kyc-verify-now.xyz/login or account will be blocked in 2 hours."
+            ></textarea>
+
+            <div class="sample-pills">
+              <span class="sample-label">Try a sample:</span>
+              <button type="button" class="sample-btn" data-sample="kyc">Fake Bank KYC SMS</button>
+              <button type="button" class="sample-btn" data-sample="job">Paid Internship Trap</button>
+              <button type="button" class="sample-btn" data-sample="support">Remote App Scam</button>
+              <button type="button" class="sample-btn" data-sample="safe">Safe Official Alert</button>
+            </div>
+
+            <div class="checker-buttons">
+              <button type="button" class="btn btn-primary" id="analyze-btn">Analyze Red Flags</button>
+              <button type="button" class="btn btn-ghost" id="clear-checker-btn">Clear</button>
+            </div>
+          </div>
+
+          <div class="checker-output-card" id="checker-output" aria-live="polite">
+            <div class="checker-empty" id="checker-empty">
+              <h3>What this tool checks</h3>
+              <ul>
+                <li>Lookalike or suspicious domains, IP links, and URL shorteners</li>
+                <li>Requests for OTPs, UPI PINs, card CVVs, or registration fees</li>
+                <li>Pressure tactics ("account suspended", "digital arrest", "act now")</li>
+                <li>Requests to install screen-sharing apps (AnyDesk, TeamViewer, QuickSupport)</li>
+              </ul>
+              <p class="disclaimer-note">
+                <strong>Important:</strong> No automated scanner catches 100% of scams. When unsure, verify directly through your bank's official app or helpline.
+              </p>
+            </div>
+
+            <div class="checker-results hidden" id="checker-results">
+              <div class="risk-header" id="risk-header">
+                <span class="risk-badge" id="risk-badge">Risk Level</span>
+                <h3 id="risk-headline"></h3>
+              </div>
+              <p id="risk-summary"></p>
+              <h4>Detected Signals:</h4>
+              <ul id="risk-findings" class="findings-list"></ul>
+              <div class="safe-advice-box" id="risk-advice"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Safe Digital Practices Checklist -->
+    <section id="practices" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">Daily Digital Hygiene</span>
+            <h2>Safe Digital Practices Checklist</h2>
+            <p class="section-desc">
+              Tick off the protective habits you already follow. Your progress is saved automatically in your browser so you can return anytime.
+            </p>
+          </div>
+          <div class="checklist-actions">
+            <button type="button" class="btn btn-secondary btn-sm" id="reset-checklist-btn">Reset Checklist</button>
+          </div>
+        </div>
+
+        <div class="practices-layout">
+          <div id="checklist-container" class="checklist-groups"></div>
+
+          <aside class="tips-sidebar" aria-label="Quick comparison guide">
+            <div class="comparison-card">
+              <h3>Quick Truth Check</h3>
+              <div class="truth-item">
+                <span class="truth-myth">Myth: "I must enter my UPI PIN to receive prize or refund money."</span>
+                <span class="truth-fact">Fact: A UPI PIN is <strong>only</strong> ever needed to <strong>send</strong> money out of your account.</span>
+              </div>
+              <div class="truth-item">
+                <span class="truth-myth">Myth: "Police or CBI conduct video-call 'Digital Arrests' and demand bail transfers."</span>
+                <span class="truth-fact">Fact: Law enforcement <strong>never</strong> conducts arrests on WhatsApp/Skype or demands money to clear your name.</span>
+              </div>
+              <div class="truth-item">
+                <span class="truth-myth">Myth: "A blue tick or company logo in an email guarantees it is genuine."</span>
+                <span class="truth-fact">Fact: Logos can be copied in seconds—always inspect the real sender domain.</span>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- Knowledge Quiz -->
+    <section id="quiz" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">Test Your Readiness</span>
+            <h2>Cyber Safety Knowledge Quiz</h2>
+            <p class="section-desc">
+              8 quick, real-life scenarios covering student &amp; senior-citizen safety. Get instant explanations after every answer.
+            </p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="print-guide-btn">Print Safety Card</button>
+        </div>
+
+        <div class="quiz-card" id="quiz-card">
+          <div class="quiz-progress-row">
+            <span id="quiz-progress-label">Question 1 of 8</span>
+            <span id="quiz-audience-tag" class="badge-pill">General</span>
+          </div>
+
+          <h3 id="quiz-question" class="quiz-question"></h3>
+          <div id="quiz-options" class="quiz-options" role="radiogroup" aria-labelledby="quiz-question"></div>
+
+          <div id="quiz-feedback" class="quiz-feedback hidden" aria-live="polite"></div>
+
+          <div class="quiz-footer">
+            <button type="button" class="btn btn-ghost read-btn" id="quiz-read-btn">Listen to Question</button>
+            <button type="button" class="btn btn-primary hidden" id="quiz-next-btn">Next Question &rarr;</button>
+          </div>
+        </div>
+
+        <div class="quiz-summary hidden" id="quiz-summary" aria-live="polite">
+          <div class="summary-badge" id="summary-badge"></div>
+          <h3 id="summary-title"></h3>
+          <p id="summary-text"></p>
+          <div class="summary-actions">
+            <button type="button" class="btn btn-primary" id="quiz-retake-btn">Retake Quiz</button>
+            <button type="button" class="btn btn-secondary" id="print-certificate-btn">Print Readiness Card</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Emergency Response Plan -->
+    <section id="emergency" class="section section-emergency">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow eyebrow-light">Rapid Response Guide</span>
+            <h2>What To Do Immediately If You Are Scammed</h2>
+            <p class="section-desc">
+              Do not panic or feel embarrassed—scammers use psychological tricks. Acting within the first <strong>golden hour</strong> greatly improves recovery chances.
+            </p>
+          </div>
+        </div>
+
+        <div class="emergency-steps">
+          <article class="emergency-card">
+            <span class="step-num">1</span>
+            <h3>Stop &amp; Disconnect</h3>
+            <p>End the call immediately. Uninstall any remote-access app (like AnyDesk or TeamViewer), turn off mobile data/Wi-Fi briefly if malware was installed, and do not send any further payments.</p>
+          </article>
+          <article class="emergency-card">
+            <span class="step-num">2</span>
+            <h3>Call Your Bank First</h3>
+            <p>Dial the official customer care number printed on the back of your debit/credit card (never a number from a suspicious SMS) and ask to freeze your cards, UPI, and net banking.</p>
+          </article>
+          <article class="emergency-card">
+            <span class="step-num">3</span>
+            <h3>Report to Cyber Crime</h3>
+            <p>In India, call <strong>1930</strong> immediately or file at <strong>cybercrime.gov.in</strong>. Outside India, report to your national cybercrime portal (e.g., <strong>reportfraud.ftc.gov</strong> in the US or <strong>Action Fraud</strong> in the UK) and local police.</p>
+          </article>
+          <article class="emergency-card">
+            <span class="step-num">4</span>
+            <h3>Save Evidence &amp; Secure Accounts</h3>
+            <p>Take screenshots of chats, scammer phone numbers, URLs, and transaction UTR/reference IDs. From a clean device, change passwords and enable 2FA on your email and bank accounts.</p>
+          </article>
+        </div>
+
+        <div class="family-pact-box">
+          <div>
+            <h3>Senior &amp; Family Safety Tip: Create a "Family Safe Word"</h3>
+            <p>
+              With AI voice cloning on the rise, agree on a secret word with parents, grandparents, and children. If anyone calls claiming an urgent emergency and asking for money, ask for the family safe word or hang up and call their real saved number.
+            </p>
+          </div>
+          <button type="button" class="btn btn-light" id="emergency-read-btn">Read Emergency Steps Aloud</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Printable Quick Reference Card (visible especially when printing) -->
+  <section class="print-sheet container" aria-label="Printable family safety quick reference">
+    <h2>SafeShield Family Cyber Safety Quick Reference</h2>
+    <ul>
+      <li><strong>Never share:</strong> OTP, ATM/UPI PIN, Card CVV, or screen-sharing codes.</li>
+      <li><strong>Receiving money:</strong> You NEVER enter a UPI PIN or scan a QR code to receive money.</li>
+      <li><strong>Digital Arrest / Police calls:</strong> Real agencies never conduct arrests or demand bail over video calls.</li>
+      <li><strong>Verify first:</strong> Hang up and dial the official number on your bank card or official website.</li>
+      <li><strong>Emergency Fraud Reporting:</strong> Freeze bank card immediately &amp; call <strong>1930</strong> (India) / national cybercrime helpline.</li>
+    </ul>
+  </section>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>SafeShield</strong> — Cyber Safety &amp; Digital Fraud Awareness App for Students &amp; Senior Citizens.
+        <p class="footer-note">Built as an accessible, privacy-friendly educational resource. All checks and progress stay on your device.</p>
+      </div>
+      <div class="footer-links">
+        <a href="#scams">Scams</a>
+        <a href="#simulator">Simulator</a>
+        <a href="#checker">Checker</a>
+        <a href="#practices">Checklist</a>
+        <a href="#quiz">Quiz</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Scam Detail Modal -->
+  <div id="scam-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-backdrop" id="modal-backdrop"></div>
+    <div class="modal-dialog" role="document">
+      <div class="modal-header">
+        <div>
+          <span class="modal-tag" id="modal-tag"></span>
+          <h3 id="modal-title"></h3>
+        </div>
+        <div class="modal-header-actions">
+          <button type="button" class="btn btn-ghost btn-sm read-btn" id="modal-read-btn">Listen</button>
+          <button type="button" class="modal-close" id="modal-close" aria-label="Close details">&times;</button>
+        </div>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+    </div>
+  </div>
+</body>
+</html>
