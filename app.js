@@ -7,6 +7,7 @@
 
   const DATA = window.SAFESHIELD_DATA;
   const STORAGE_KEY = "safeshield_state_v1";
+  const AUTH_STORAGE_KEY = "safeshield_auth_v1";
 
   const state = {
     audience: "all",
@@ -20,47 +21,100 @@
     lastQuizScore: null,
     checkedItems: {},
     fontSize: "normal",
-    highContrast: false
+    highContrast: false,
+    user: null
   };
 
-  /* -------------------- Persistence -------------------- */
-  function loadState() {
+  /* -------------------- Persistence & Auth Profiles -------------------- */
+  function readJsonStorage(key) {
     try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-      if (saved.checkedItems && typeof saved.checkedItems === "object") {
-        state.checkedItems = saved.checkedItems;
-      }
-      if (typeof saved.lastQuizScore === "number") {
-        state.lastQuizScore = saved.lastQuizScore;
-      }
-      if (["normal", "large", "xlarge"].includes(saved.fontSize)) {
-        state.fontSize = saved.fontSize;
-      }
-      if (typeof saved.highContrast === "boolean") {
-        state.highContrast = saved.highContrast;
-      }
-      if (["all", "student", "senior"].includes(saved.audience)) {
-        state.audience = saved.audience;
-      }
+      return JSON.parse(localStorage.getItem(key) || "{}");
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function writeJsonStorage(key, value) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
     } catch (_) {
       // Ignore storage errors in restricted environments
     }
   }
 
+  function loadAuthStore() {
+    const store = readJsonStorage(AUTH_STORAGE_KEY);
+    return {
+      currentSession: store.currentSession || null,
+      profiles: store.profiles && typeof store.profiles === "object" ? store.profiles : {}
+    };
+  }
+
+  function applyProgressFromRecord(record) {
+    state.checkedItems =
+      record.checkedItems && typeof record.checkedItems === "object"
+        ? { ...record.checkedItems }
+        : {};
+    state.simAnswered =
+      record.simAnswered && typeof record.simAnswered === "object"
+        ? { ...record.simAnswered }
+        : {};
+    state.lastQuizScore =
+      typeof record.lastQuizScore === "number" ? record.lastQuizScore : null;
+    state.audience = ["all", "student", "senior"].includes(record.audience)
+      ? record.audience
+      : "all";
+  }
+
+  function loadState() {
+    const guestSaved = readJsonStorage(STORAGE_KEY);
+    if (["normal", "large", "xlarge"].includes(guestSaved.fontSize)) {
+      state.fontSize = guestSaved.fontSize;
+    }
+    if (typeof guestSaved.highContrast === "boolean") {
+      state.highContrast = guestSaved.highContrast;
+    }
+
+    const authStore = loadAuthStore();
+    if (authStore.currentSession && authStore.currentSession.userId) {
+      state.user = authStore.currentSession;
+      const profile = authStore.profiles[state.user.userId] || guestSaved;
+      applyProgressFromRecord(profile);
+    } else {
+      state.user = null;
+      applyProgressFromRecord(guestSaved);
+    }
+  }
+
   function saveState() {
-    try {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({
-          checkedItems: state.checkedItems,
-          lastQuizScore: state.lastQuizScore,
-          fontSize: state.fontSize,
-          highContrast: state.highContrast,
-          audience: state.audience
-        })
-      );
-    } catch (_) {
-      // Ignore storage errors
+    const guestSaved = readJsonStorage(STORAGE_KEY);
+    writeJsonStorage(STORAGE_KEY, {
+      ...guestSaved,
+      fontSize: state.fontSize,
+      highContrast: state.highContrast,
+      ...(state.user
+        ? {}
+        : {
+            checkedItems: state.checkedItems,
+            simAnswered: state.simAnswered,
+            lastQuizScore: state.lastQuizScore,
+            audience: state.audience
+          })
+    });
+
+    if (state.user && state.user.userId) {
+      const authStore = loadAuthStore();
+      authStore.currentSession = state.user;
+      authStore.profiles[state.user.userId] = {
+        name: state.user.name,
+        method: state.user.method,
+        maskedIdentifier: state.user.maskedIdentifier,
+        audience: state.audience,
+        checkedItems: state.checkedItems,
+        simAnswered: state.simAnswered,
+        lastQuizScore: state.lastQuizScore
+      };
+      writeJsonStorage(AUTH_STORAGE_KEY, authStore);
     }
   }
 
@@ -548,6 +602,7 @@
     const item = DATA.simulatorScenarios[state.simIndex];
     const isCorrect = userSaysScam === item.isScam;
     state.simAnswered[item.id] = isCorrect;
+    saveState();
     updateDashboard();
 
     document.getElementById("btn-mark-scam").disabled = true;
@@ -878,8 +933,13 @@
     document.getElementById("modal-close").addEventListener("click", closeScamModal);
     document.getElementById("modal-backdrop").addEventListener("click", closeScamModal);
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !document.getElementById("scam-modal").classList.contains("hidden")) {
-        closeScamModal();
+      if (e.key === "Escape") {
+        if (!document.getElementById("scam-modal").classList.contains("hidden")) {
+          closeScamModal();
+        }
+        if (!document.getElementById("auth-modal").classList.contains("hidden")) {
+          closeAuthModal();
+        }
       }
     });
 
@@ -910,6 +970,7 @@
     document.getElementById("sim-reset-btn").addEventListener("click", () => {
       state.simIndex = 0;
       state.simAnswered = {};
+      saveState();
       updateDashboard();
       renderSimulator();
     });
@@ -989,6 +1050,330 @@
     // Print safety reference
     document.getElementById("print-guide-btn").addEventListener("click", () => window.print());
     document.getElementById("print-certificate-btn").addEventListener("click", () => window.print());
+
+    // Login & Verification Portal events
+    bindAuthEvents();
+  }
+
+  /* -------------------- Login & OTP Verification Portal -------------------- */
+  const authFlow = {
+    method: "gmail",
+    pending: null, // { userId, method, identifier, maskedIdentifier, name, track, code, expiresAt, resendAvailableAt, attemptsLeft }
+    timerId: null
+  };
+
+  function generateOtpCode() {
+    if (window.crypto && typeof window.crypto.getRandomValues === "function") {
+      const buf = new Uint32Array(1);
+      window.crypto.getRandomValues(buf);
+      return String(100000 + (buf[0] % 900000));
+    }
+    return String(Math.floor(100000 + Math.random() * 900000));
+  }
+
+  function maskGmail(email) {
+    const parts = email.split("@");
+    const local = parts[0];
+    const domain = parts[1] || "gmail.com";
+    if (local.length <= 2) return local[0] + "***@" + domain;
+    return local.slice(0, 2) + "***" + local.slice(-1) + "@" + domain;
+  }
+
+  function maskPhone(countryCode, digits) {
+    const visible = digits.slice(-4);
+    const hiddenLen = Math.max(4, digits.length - 4);
+    return countryCode + " " + "•".repeat(hiddenLen) + visible;
+  }
+
+  function setAuthAlert(elId, message) {
+    const el = document.getElementById(elId);
+    if (!message) {
+      el.textContent = "";
+      el.classList.add("hidden");
+    } else {
+      el.textContent = message;
+      el.classList.remove("hidden");
+    }
+  }
+
+  function switchAuthMethod(method) {
+    authFlow.method = method;
+    const isGmail = method === "gmail";
+    document.getElementById("tab-auth-gmail").classList.toggle("is-active", isGmail);
+    document.getElementById("tab-auth-gmail").setAttribute("aria-selected", String(isGmail));
+    document.getElementById("tab-auth-phone").classList.toggle("is-active", !isGmail);
+    document.getElementById("tab-auth-phone").setAttribute("aria-selected", String(!isGmail));
+
+    document.getElementById("auth-gmail-group").classList.toggle("hidden", !isGmail);
+    document.getElementById("auth-phone-group").classList.toggle("hidden", isGmail);
+    setAuthAlert("auth-error", "");
+  }
+
+  function clearOtpTimer() {
+    if (authFlow.timerId) {
+      clearInterval(authFlow.timerId);
+      authFlow.timerId = null;
+    }
+  }
+
+  function updateOtpCountdowns() {
+    if (!authFlow.pending) return;
+    const now = Date.now();
+    const remainSec = Math.max(0, Math.ceil((authFlow.pending.expiresAt - now) / 1000));
+    const mins = String(Math.floor(remainSec / 60)).padStart(2, "0");
+    const secs = String(remainSec % 60).padStart(2, "0");
+
+    const expiryEl = document.getElementById("otp-expiry-text");
+    expiryEl.textContent = remainSec > 0 ? "Expires in " + mins + ":" + secs : "Code expired";
+
+    const resendBtn = document.getElementById("resend-otp-btn");
+    const resendWait = Math.max(0, Math.ceil((authFlow.pending.resendAvailableAt - now) / 1000));
+    if (resendWait > 0) {
+      resendBtn.disabled = true;
+      resendBtn.textContent = "Resend (" + resendWait + "s)";
+    } else {
+      resendBtn.disabled = false;
+      resendBtn.textContent = "Resend Code";
+    }
+  }
+
+  function issueOtpChallenge(pendingMeta) {
+    const now = Date.now();
+    const code = generateOtpCode();
+    authFlow.pending = {
+      ...pendingMeta,
+      code,
+      expiresAt: now + 120 * 1000,
+      resendAvailableAt: now + 15 * 1000,
+      attemptsLeft: 5
+    };
+
+    document.getElementById("auth-verify-target").textContent =
+      "Enter the 6-digit code generated for " +
+      authFlow.pending.maskedIdentifier +
+      " to finish signing in.";
+    document.getElementById("demo-otp-code").textContent = code;
+    document.getElementById("auth-otp-input").value = "";
+    setAuthAlert("auth-verify-error", "");
+
+    document.getElementById("auth-step-1").classList.add("hidden");
+    document.getElementById("auth-step-2").classList.remove("hidden");
+
+    clearOtpTimer();
+    updateOtpCountdowns();
+    authFlow.timerId = setInterval(updateOtpCountdowns, 1000);
+    document.getElementById("auth-otp-input").focus();
+  }
+
+  function openAuthModal() {
+    lastFocusedEl = document.activeElement;
+    document.getElementById("auth-step-1").classList.remove("hidden");
+    document.getElementById("auth-step-2").classList.add("hidden");
+    document.getElementById("auth-track").value = state.audience;
+    setAuthAlert("auth-error", "");
+    setAuthAlert("auth-verify-error", "");
+    document.getElementById("auth-modal").classList.remove("hidden");
+
+    const focusTarget =
+      authFlow.method === "gmail"
+        ? document.getElementById("auth-gmail")
+        : document.getElementById("auth-phone");
+    focusTarget.focus();
+  }
+
+  function closeAuthModal() {
+    clearOtpTimer();
+    document.getElementById("auth-modal").classList.add("hidden");
+    if (lastFocusedEl && typeof lastFocusedEl.focus === "function") {
+      lastFocusedEl.focus();
+    }
+  }
+
+  function updateAuthUI() {
+    const openBtn = document.getElementById("open-auth-btn");
+    const userBox = document.getElementById("header-user-box");
+    const userBadge = document.getElementById("header-user-badge");
+    const dashGuest = document.getElementById("dashboard-guest-view");
+    const dashUser = document.getElementById("dashboard-user-view");
+    const dashLabel = document.getElementById("dashboard-user-label");
+
+    if (state.user) {
+      openBtn.classList.add("hidden");
+      userBox.classList.remove("hidden");
+      userBadge.textContent = "✓ " + state.user.name + " (" + state.user.maskedIdentifier + ")";
+
+      dashGuest.classList.add("hidden");
+      dashUser.classList.remove("hidden");
+      dashLabel.textContent = state.user.name + " • " + state.user.maskedIdentifier;
+    } else {
+      openBtn.classList.remove("hidden");
+      userBox.classList.add("hidden");
+      userBadge.textContent = "";
+
+      dashGuest.classList.remove("hidden");
+      dashUser.classList.add("hidden");
+      dashLabel.textContent = "";
+    }
+  }
+
+  function completeSignIn(verifiedMeta) {
+    const authStore = loadAuthStore();
+    const existingProfile = authStore.profiles[verifiedMeta.userId];
+    const guestSaved = readJsonStorage(STORAGE_KEY);
+
+    state.user = {
+      userId: verifiedMeta.userId,
+      method: verifiedMeta.method,
+      identifier: verifiedMeta.identifier,
+      maskedIdentifier: verifiedMeta.maskedIdentifier,
+      name: verifiedMeta.name,
+      verifiedAt: new Date().toISOString()
+    };
+
+    if (existingProfile) {
+      applyProgressFromRecord(existingProfile);
+    } else {
+      // Carry over current guest progress and apply chosen track
+      applyProgressFromRecord(guestSaved);
+      state.audience = verifiedMeta.track;
+    }
+
+    saveState();
+    applyAudience();
+    renderChecklist();
+    updateDashboard();
+    updateAuthUI();
+    closeAuthModal();
+  }
+
+  function signOutUser() {
+    const authStore = loadAuthStore();
+    authStore.currentSession = null;
+    writeJsonStorage(AUTH_STORAGE_KEY, authStore);
+
+    state.user = null;
+    const guestSaved = readJsonStorage(STORAGE_KEY);
+    applyProgressFromRecord(guestSaved);
+    applyAudience();
+    renderChecklist();
+    updateDashboard();
+    updateAuthUI();
+  }
+
+  function bindAuthEvents() {
+    document.getElementById("open-auth-btn").addEventListener("click", openAuthModal);
+    document.getElementById("dashboard-auth-btn").addEventListener("click", openAuthModal);
+    document.getElementById("dashboard-switch-btn").addEventListener("click", openAuthModal);
+    document.getElementById("header-logout-btn").addEventListener("click", signOutUser);
+
+    document.getElementById("auth-close").addEventListener("click", closeAuthModal);
+    document.getElementById("auth-backdrop").addEventListener("click", closeAuthModal);
+
+    document.getElementById("tab-auth-gmail").addEventListener("click", () => {
+      switchAuthMethod("gmail");
+    });
+    document.getElementById("tab-auth-phone").addEventListener("click", () => {
+      switchAuthMethod("phone");
+    });
+
+    document.getElementById("auth-request-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      setAuthAlert("auth-error", "");
+
+      const rawName = document.getElementById("auth-name").value.trim();
+      const track = document.getElementById("auth-track").value;
+
+      if (authFlow.method === "gmail") {
+        const email = document.getElementById("auth-gmail").value.trim().toLowerCase();
+        if (!/^[a-z0-9._%+-]+@(gmail\.com|googlemail\.com)$/.test(email)) {
+          setAuthAlert("auth-error", "Please enter a valid @gmail.com email address.");
+          document.getElementById("auth-gmail").focus();
+          return;
+        }
+        const defaultName = rawName || email.split("@")[0];
+        issueOtpChallenge({
+          userId: "gmail:" + email,
+          method: "gmail",
+          identifier: email,
+          maskedIdentifier: maskGmail(email),
+          name: defaultName,
+          track
+        });
+      } else {
+        const code = document.getElementById("auth-country-code").value;
+        const digits = document.getElementById("auth-phone").value.replace(/\D/g, "");
+        const needsTen = code === "+91" || code === "+1";
+        if ((needsTen && digits.length !== 10) || (!needsTen && (digits.length < 7 || digits.length > 15))) {
+          setAuthAlert(
+            "auth-error",
+            needsTen
+              ? "Please enter a valid 10-digit mobile number."
+              : "Please enter a valid phone number (7 to 15 digits)."
+          );
+          document.getElementById("auth-phone").focus();
+          return;
+        }
+        const fullPhone = code + digits;
+        const defaultName = rawName || "User " + digits.slice(-4);
+        issueOtpChallenge({
+          userId: "phone:" + fullPhone,
+          method: "phone",
+          identifier: fullPhone,
+          maskedIdentifier: maskPhone(code, digits),
+          name: defaultName,
+          track
+        });
+      }
+    });
+
+    document.getElementById("autofill-otp-btn").addEventListener("click", () => {
+      if (!authFlow.pending) return;
+      document.getElementById("auth-otp-input").value = authFlow.pending.code;
+      document.getElementById("auth-otp-input").focus();
+    });
+
+    document.getElementById("resend-otp-btn").addEventListener("click", () => {
+      if (!authFlow.pending || Date.now() < authFlow.pending.resendAvailableAt) return;
+      issueOtpChallenge(authFlow.pending);
+    });
+
+    document.getElementById("auth-back-btn").addEventListener("click", () => {
+      clearOtpTimer();
+      document.getElementById("auth-step-2").classList.add("hidden");
+      document.getElementById("auth-step-1").classList.remove("hidden");
+      setAuthAlert("auth-verify-error", "");
+    });
+
+    document.getElementById("auth-verify-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (!authFlow.pending) return;
+
+      const entered = document.getElementById("auth-otp-input").value.replace(/\D/g, "");
+      if (Date.now() > authFlow.pending.expiresAt) {
+        setAuthAlert("auth-verify-error", "This code has expired. Click 'Resend Code' for a new one.");
+        return;
+      }
+      if (authFlow.pending.attemptsLeft <= 0) {
+        setAuthAlert("auth-verify-error", "Too many incorrect attempts. Please click 'Resend Code'.");
+        return;
+      }
+      if (entered.length !== 6) {
+        setAuthAlert("auth-verify-error", "Please enter all 6 digits of the verification code.");
+        return;
+      }
+      if (entered !== authFlow.pending.code) {
+        authFlow.pending.attemptsLeft -= 1;
+        setAuthAlert(
+          "auth-verify-error",
+          authFlow.pending.attemptsLeft > 0
+            ? "Incorrect code. " + authFlow.pending.attemptsLeft + " attempts remaining."
+            : "Too many incorrect attempts. Please click 'Resend Code'."
+        );
+        return;
+      }
+
+      completeSignIn(authFlow.pending);
+    });
   }
 
   /* -------------------- Boot -------------------- */
@@ -1002,6 +1387,7 @@
     renderChecklist();
     renderQuizQuestion();
     updateDashboard();
+    updateAuthUI();
   }
 
   init();

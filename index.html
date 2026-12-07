@@ -63,6 +63,11 @@
         <a href="#practices">Safe Practices</a>
         <a href="#quiz">Safety Quiz</a>
         <a href="#emergency" class="nav-cta">Emergency Help</a>
+        <button type="button" id="open-auth-btn" class="btn btn-primary btn-sm nav-auth-btn">Sign In</button>
+        <div id="header-user-box" class="header-user-box hidden">
+          <span id="header-user-badge" class="header-user-badge"></span>
+          <button type="button" id="header-logout-btn" class="btn btn-secondary btn-sm">Sign Out</button>
+        </div>
       </nav>
     </div>
   </header>
@@ -148,6 +153,20 @@
               <p id="recommended-tip" class="recommended-tip">
                 Start with the interactive "Spot the Scam" simulator to test your instincts on real-world SMS and WhatsApp tricks.
               </p>
+            </div>
+
+            <div class="dashboard-account" id="dashboard-account">
+              <div id="dashboard-guest-view" class="dashboard-account-row">
+                <span class="dashboard-account-note">Sign in with Gmail or phone to save your verified progress.</span>
+                <button type="button" id="dashboard-auth-btn" class="btn btn-secondary btn-sm">Sign In / Verify</button>
+              </div>
+              <div id="dashboard-user-view" class="dashboard-account-row hidden">
+                <div>
+                  <span class="verified-chip">Verified Profile</span>
+                  <strong id="dashboard-user-label" class="dashboard-user-label"></strong>
+                </div>
+                <button type="button" id="dashboard-switch-btn" class="btn btn-ghost btn-sm">Switch / Sign Out</button>
+              </div>
             </div>
           </div>
         </aside>
@@ -492,6 +511,128 @@
         </div>
       </div>
       <div class="modal-body" id="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Login & Verification Portal Modal -->
+  <div id="auth-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+    <div class="modal-backdrop" id="auth-backdrop"></div>
+    <div class="modal-dialog auth-dialog" role="document">
+      <div class="modal-header">
+        <div>
+          <span class="modal-tag">SafeShield Account Portal</span>
+          <h3 id="auth-modal-title">Sign In with Verification</h3>
+        </div>
+        <button type="button" class="modal-close" id="auth-close" aria-label="Close login portal">&times;</button>
+      </div>
+
+      <!-- Step 1: Enter Gmail or Phone -->
+      <div id="auth-step-1">
+        <p class="auth-intro">
+          Verify your <strong>Gmail</strong> or <strong>Phone Number</strong> to save your personal readiness score, checklist, and learning track.
+        </p>
+
+        <div class="auth-tabs" role="tablist" aria-label="Sign-in method">
+          <button type="button" class="auth-tab is-active" id="tab-auth-gmail" data-auth-method="gmail" role="tab" aria-selected="true">
+            Continue with Gmail
+          </button>
+          <button type="button" class="auth-tab" id="tab-auth-phone" data-auth-method="phone" role="tab" aria-selected="false">
+            Continue with Phone
+          </button>
+        </div>
+
+        <form id="auth-request-form" class="auth-form" novalidate>
+          <div class="form-row-grid">
+            <div class="form-field">
+              <label for="auth-name">Your Name (optional)</label>
+              <input type="text" id="auth-name" maxlength="40" placeholder="e.g., Aarav or Lakshmi" autocomplete="name" />
+            </div>
+            <div class="form-field">
+              <label for="auth-track">Preferred Learning Track</label>
+              <select id="auth-track">
+                <option value="all">Everyone / Family</option>
+                <option value="student">Students &amp; Youth</option>
+                <option value="senior">Senior Citizens</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="auth-gmail-group" class="form-field">
+            <label for="auth-gmail">Gmail Address</label>
+            <input type="email" id="auth-gmail" placeholder="yourname@gmail.com" autocomplete="email" />
+            <small class="field-hint">Enter a valid <code>@gmail.com</code> address to receive a 6-digit verification code.</small>
+          </div>
+
+          <div id="auth-phone-group" class="form-field hidden">
+            <label for="auth-phone">Phone Number</label>
+            <div class="phone-input-row">
+              <select id="auth-country-code" aria-label="Country code">
+                <option value="+91">+91 (IN)</option>
+                <option value="+1">+1 (US/CA)</option>
+                <option value="+44">+44 (UK)</option>
+                <option value="+61">+61 (AU)</option>
+                <option value="+971">+971 (UAE)</option>
+                <option value="+65">+65 (SG)</option>
+              </select>
+              <input type="tel" id="auth-phone" inputmode="numeric" maxlength="15" placeholder="9876543210" autocomplete="tel-national" />
+            </div>
+            <small class="field-hint">Enter your 10-digit mobile number (7–15 digits for international numbers).</small>
+          </div>
+
+          <div id="auth-error" class="auth-alert auth-alert-error hidden" role="alert"></div>
+
+          <div class="auth-submit-row">
+            <button type="submit" id="send-otp-btn" class="btn btn-primary">Send Verification Code</button>
+          </div>
+        </form>
+
+        <p class="auth-demo-footnote">
+          <strong>Demo Verification Mode:</strong> Because SafeShield is hosted as a static site on GitHub Pages without a mail/SMS server, your 6-digit verification code is generated locally and displayed in the next step.
+        </p>
+      </div>
+
+      <!-- Step 2: 6-Digit Verification Code -->
+      <div id="auth-step-2" class="hidden">
+        <p id="auth-verify-target" class="auth-intro"></p>
+
+        <div id="demo-otp-box" class="demo-otp-box" role="status" aria-live="polite">
+          <div class="demo-otp-top">
+            <span class="demo-otp-label">Demo Verification Code</span>
+            <span id="otp-expiry-text" class="otp-expiry-text">Expires in 02:00</span>
+          </div>
+          <div class="demo-otp-code-row">
+            <strong id="demo-otp-code" class="demo-otp-code mono">000000</strong>
+            <button type="button" id="autofill-otp-btn" class="btn btn-secondary btn-sm">Auto-Fill Code</button>
+          </div>
+        </div>
+
+        <form id="auth-verify-form" class="auth-form" novalidate>
+          <div class="form-field">
+            <label for="auth-otp-input">Enter 6-Digit Verification Code</label>
+            <input
+              type="text"
+              id="auth-otp-input"
+              class="otp-input mono"
+              inputmode="numeric"
+              maxlength="6"
+              placeholder="••••••"
+              autocomplete="one-time-code"
+            />
+          </div>
+
+          <div id="auth-verify-error" class="auth-alert auth-alert-error hidden" role="alert"></div>
+
+          <div class="auth-verify-actions">
+            <button type="submit" id="verify-otp-btn" class="btn btn-safe">Verify &amp; Sign In</button>
+            <button type="button" id="resend-otp-btn" class="btn btn-secondary btn-sm">Resend Code</button>
+            <button type="button" id="auth-back-btn" class="btn btn-ghost btn-sm">&larr; Change Details</button>
+          </div>
+        </form>
+
+        <div class="auth-safety-tip">
+          <strong>Cyber Safety Habit:</strong> On real banking, Gmail, or UPI apps, never read or forward a verification OTP to anyone—even if they claim to be customer support or police.
+        </div>
+      </div>
     </div>
   </div>
 </body>
