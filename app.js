@@ -1,175 +1,68 @@
 /* ==========================================================================
-   SafeShield — Interactive Application Logic
+   SafeShield — Main Application Logic (app.html, Protected by Auth Guard)
    ========================================================================== */
 
 (function () {
   "use strict";
 
+  const AUTH = window.SAFESHIELD_AUTH;
   const DATA = window.SAFESHIELD_DATA;
-  const PREFS_KEY = "safeshield_prefs_v2";
-  const ACCOUNTS_KEY = "safeshield_accounts_v2";
+
+  // Immediate route guard: redirect to 1st Login page if not logged in & verified
+  const activeUser = AUTH ? AUTH.getActiveUser() : null;
+  if (!activeUser) {
+    window.location.replace("index.html");
+    return;
+  }
 
   const state = {
-    audience: "all",
+    audience: ["all", "student", "senior"].includes(activeUser.audience)
+      ? activeUser.audience
+      : "all",
     scamCategory: "all",
     searchQuery: "",
     simIndex: 0,
-    simAnswered: {}, // { [scenarioId]: boolean (wasUserCorrect) }
+    simAnswered:
+      activeUser.simAnswered && typeof activeUser.simAnswered === "object"
+        ? { ...activeUser.simAnswered }
+        : {},
     quizIndex: 0,
     quizScore: 0,
-    quizFinished: false,
-    lastQuizScore: null,
-    checkedItems: {},
+    lastQuizScore:
+      typeof activeUser.lastQuizScore === "number" ? activeUser.lastQuizScore : null,
+    checkedItems:
+      activeUser.checkedItems && typeof activeUser.checkedItems === "object"
+        ? { ...activeUser.checkedItems }
+        : {},
     fontSize: "normal",
     highContrast: false,
-    user: null
+    user: activeUser
   };
 
-  /* -------------------- Storage & Crypto Helpers -------------------- */
-  function readJson(key) {
-    try {
-      return JSON.parse(localStorage.getItem(key) || "{}");
-    } catch (_) {
-      return {};
-    }
-  }
-
-  function writeJson(key, value) {
-    try {
-      localStorage.setItem(key, JSON.stringify(value));
-    } catch (_) {
-      // Ignore storage errors in restricted environments
-    }
-  }
-
-  function sha256Hex(message) {
-    const bytes = new TextEncoder().encode(message);
-    const K = [
-      0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
-      0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
-      0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-      0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
-      0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
-      0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
-      0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
-      0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
-    ];
-    const H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
-    const bitLen = bytes.length * 8;
-    const paddedLen = Math.ceil((bytes.length + 9) / 64) * 64;
-    const padded = new Uint8Array(paddedLen);
-    padded.set(bytes);
-    padded[bytes.length] = 0x80;
-    const view = new DataView(padded.buffer);
-    view.setUint32(paddedLen - 8, Math.floor(bitLen / 0x100000000), false);
-    view.setUint32(paddedLen - 4, bitLen >>> 0, false);
-
-    const W = new Uint32Array(64);
-    const rotr = (x, n) => (x >>> n) | (x << (32 - n));
-    for (let off = 0; off < paddedLen; off += 64) {
-      for (let i = 0; i < 16; i++) W[i] = view.getUint32(off + i * 4, false);
-      for (let i = 16; i < 64; i++) {
-        const s0 = rotr(W[i - 15], 7) ^ rotr(W[i - 15], 18) ^ (W[i - 15] >>> 3);
-        const s1 = rotr(W[i - 2], 17) ^ rotr(W[i - 2], 19) ^ (W[i - 2] >>> 10);
-        W[i] = (W[i - 16] + s0 + W[i - 7] + s1) >>> 0;
-      }
-      let [a, b, c, d, e, f, g, h] = H;
-      for (let i = 0; i < 64; i++) {
-        const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
-        const ch = (e & f) ^ ((~e) & g);
-        const temp1 = (h + S1 + ch + K[i] + W[i]) >>> 0;
-        const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
-        const maj = (a & b) ^ (a & c) ^ (b & c);
-        const temp2 = (S0 + maj) >>> 0;
-        h = g; g = f; f = e; e = (d + temp1) >>> 0;
-        d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
-      }
-      H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0;
-      H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
-      H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0;
-      H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
-    }
-    return H.map((v) => v.toString(16).padStart(8, "0")).join("");
-  }
-
-  function makeSalt() {
-    if (window.crypto && typeof window.crypto.getRandomValues === "function") {
-      const arr = new Uint32Array(2);
-      window.crypto.getRandomValues(arr);
-      return arr[0].toString(16) + arr[1].toString(16);
-    }
-    return Math.random().toString(36).slice(2) + Date.now().toString(36);
-  }
-
-  function loadAccountStore() {
-    const raw = readJson(ACCOUNTS_KEY);
-    return {
-      currentUserId: typeof raw.currentUserId === "string" ? raw.currentUserId : null,
-      accounts: raw.accounts && typeof raw.accounts === "object" ? raw.accounts : {}
-    };
-  }
-
-  function saveAccountStore(store) {
-    writeJson(ACCOUNTS_KEY, store);
-  }
-
-  function applyAccountProgress(account) {
-    state.checkedItems =
-      account && account.checkedItems && typeof account.checkedItems === "object"
-        ? { ...account.checkedItems }
-        : {};
-    state.simAnswered =
-      account && account.simAnswered && typeof account.simAnswered === "object"
-        ? { ...account.simAnswered }
-        : {};
-    state.lastQuizScore =
-      account && typeof account.lastQuizScore === "number" ? account.lastQuizScore : null;
-    state.audience =
-      account && ["all", "student", "senior"].includes(account.audience)
-        ? account.audience
-        : "all";
-  }
-
+  /* -------------------- Persistence -------------------- */
   function loadState() {
-    const prefs = readJson(PREFS_KEY);
-    if (["normal", "large", "xlarge"].includes(prefs.fontSize)) {
-      state.fontSize = prefs.fontSize;
-    }
-    if (typeof prefs.highContrast === "boolean") {
-      state.highContrast = prefs.highContrast;
-    }
-
-    const store = loadAccountStore();
-    const active = store.currentUserId ? store.accounts[store.currentUserId] : null;
-    if (active && active.verified) {
-      state.user = active;
-      applyAccountProgress(active);
-    } else {
-      state.user = null;
-      applyAccountProgress(null);
-    }
+    const prefs = AUTH.loadPrefs();
+    state.fontSize = prefs.fontSize;
+    state.highContrast = prefs.highContrast;
   }
 
   function saveState() {
-    writeJson(PREFS_KEY, {
+    AUTH.savePrefs({
       fontSize: state.fontSize,
       highContrast: state.highContrast
     });
 
-    if (state.user && state.user.userId) {
-      const store = loadAccountStore();
-      const existing = store.accounts[state.user.userId] || state.user;
-      const updated = {
-        ...existing,
+    const store = AUTH.loadAccountStore();
+    if (state.user && state.user.userId && store.accounts[state.user.userId]) {
+      store.accounts[state.user.userId] = {
+        ...store.accounts[state.user.userId],
         audience: state.audience,
         checkedItems: state.checkedItems,
         simAnswered: state.simAnswered,
         lastQuizScore: state.lastQuizScore
       };
-      store.currentUserId = state.user.userId;
-      store.accounts[state.user.userId] = updated;
-      state.user = updated;
-      saveAccountStore(store);
+      state.user = store.accounts[state.user.userId];
+      AUTH.saveAccountStore(store);
     }
   }
 
@@ -213,7 +106,6 @@
   function pickPreferredVoice() {
     const voices = cachedVoices.length ? cachedVoices : refreshVoices();
     if (!voices.length) return null;
-    // Prefer local English voice (avoids silent network-voice stalls)
     return (
       voices.find((v) => v.localService && /^en[-_]/i.test(v.lang)) ||
       voices.find((v) => /^en[-_]/i.test(v.lang)) ||
@@ -239,7 +131,6 @@
         if (part.length <= 180) {
           current = part;
         } else {
-          // Break very long sentences by commas/spaces
           const words = part.split(" ");
           let buf = "";
           words.forEach((w) => {
@@ -304,7 +195,7 @@
       showSpeechBanner(
         "Audio could not play in this viewer (" +
           (evt && evt.error ? evt.error : "no system voice") +
-          "). Please open index.html in Microsoft Edge or Google Chrome and check your device volume."
+          "). Please open in Microsoft Edge or Google Chrome and check your device volume."
       );
     };
 
@@ -317,7 +208,7 @@
   function speakText(text) {
     if (!speechSupported) {
       showSpeechBanner(
-        "Read Aloud is not supported in this browser. Please open the page in Microsoft Edge or Google Chrome."
+        "Read Aloud is not supported in this browser. Please open in Microsoft Edge or Google Chrome."
       );
       return;
     }
@@ -333,13 +224,12 @@
     window.speechSynthesis.cancel();
     stopSpeechBtn.classList.remove("hidden");
 
-    // Small delay after cancel() avoids Chromium silently dropping the new utterance
     speechTimer = setTimeout(() => {
       if (mySession !== speechSessionId) return;
       const voices = refreshVoices();
       if (!voices.length) {
         showSpeechBanner(
-          "Attempting audio… If you cannot hear anything, open index.html in Edge/Chrome or enable Windows Speech voices."
+          "Attempting audio… If you cannot hear anything, open in Edge/Chrome or enable Windows Speech voices."
         );
       }
       playNextChunk(mySession);
@@ -360,13 +250,12 @@
 
   /* -------------------- Accessibility & Navigation -------------------- */
   function applyAccessibility() {
-    document.documentElement.setAttribute("data-font-size", state.fontSize);
-    document.documentElement.setAttribute(
-      "data-contrast",
-      state.highContrast ? "high" : "standard"
-    );
+    AUTH.applyPrefsToDocument({
+      fontSize: state.fontSize,
+      highContrast: state.highContrast
+    });
 
-    document.querySelectorAll(".a11y-btn[data-size], .auth-a11y-btn[data-size]").forEach((btn) => {
+    document.querySelectorAll(".a11y-btn[data-size]").forEach((btn) => {
       const active = btn.dataset.size === state.fontSize;
       btn.classList.toggle("is-active", active);
       btn.setAttribute("aria-pressed", String(active));
@@ -375,14 +264,10 @@
     const contrastBtn = document.getElementById("contrast-toggle");
     contrastBtn.classList.toggle("is-active", state.highContrast);
     contrastBtn.setAttribute("aria-pressed", String(state.highContrast));
-
-    const authContrastBtn = document.getElementById("auth-contrast-toggle");
-    authContrastBtn.classList.toggle("is-active", state.highContrast);
-    authContrastBtn.setAttribute("aria-pressed", String(state.highContrast));
   }
 
   function setupAccessibilityControls() {
-    document.querySelectorAll(".a11y-btn[data-size], .auth-a11y-btn[data-size]").forEach((btn) => {
+    document.querySelectorAll(".a11y-btn[data-size]").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.fontSize = btn.dataset.size;
         applyAccessibility();
@@ -390,13 +275,11 @@
       });
     });
 
-    const toggleContrast = () => {
+    document.getElementById("contrast-toggle").addEventListener("click", () => {
       state.highContrast = !state.highContrast;
       applyAccessibility();
       saveState();
-    };
-    document.getElementById("contrast-toggle").addEventListener("click", toggleContrast);
-    document.getElementById("auth-contrast-toggle").addEventListener("click", toggleContrast);
+    });
 
     stopSpeechBtn.addEventListener("click", stopSpeech);
 
@@ -435,7 +318,6 @@
       pill.setAttribute("aria-pressed", String(active));
     });
 
-    // Sync scam filter neatly if user picks student or senior
     if (state.audience === "student" || state.audience === "senior") {
       state.scamCategory = state.audience;
     } else {
@@ -704,7 +586,6 @@
     const findings = [];
     let riskPoints = 0;
 
-    // 1. Check URLs inside text
     const urlRegex = /(https?:\/\/[^\s]+|www\.[^\s]+)/gi;
     const urls = text.match(urlRegex) || [];
     const riskyTlds = [".xyz", ".top", ".click", ".tk", ".ml", ".ga", ".online", ".shop", ".club"];
@@ -734,32 +615,27 @@
       }
     });
 
-    // 2. Credential / PIN / OTP solicitation (only flag if not an explicit warning "never share OTP")
     const warnsNeverShare = /never share.*(otp|pin|cvv)|do not share.*(otp|pin|cvv)/i.test(lower);
     if (!warnsNeverShare && /\b(otp|upi pin|atm pin|cvv|password|passcode)\b/i.test(lower)) {
       riskPoints += 4;
       findings.push("Requests sensitive codes (OTP, PIN, CVV, or password). Legitimate institutions never ask for these.");
     }
 
-    // 3. Screen-sharing / remote access apps
     if (/(anydesk|teamviewer|quicksupport|rustdesk|\.apk)/i.test(lower)) {
       riskPoints += 5;
       findings.push("Mentions remote-access software or APK download—a major sign of tech-support/banking takeover scams.");
     }
 
-    // 4. Artificial urgency or intimidation
     if (/(blocked|suspended|frozen|disconnected|digital arrest|arrest warrant|legal action|within \d+ (hour|hr|min)|tonight|immediately)/i.test(lower)) {
       riskPoints += 3;
       findings.push("Uses high-pressure urgency or threat of arrest/suspension to stop you from verifying calmly.");
     }
 
-    // 5. Advance-fee job / lottery / UPI receive traps
     if (/(registration fee|refundable fee|security deposit|processing fee|deposit.*unlock|enter.*upi pin.*receive|scan.*qr.*receive)/i.test(lower)) {
       riskPoints += 4;
       findings.push("Asks for an upfront 'fee', deposit, or PIN entry to receive money/a job.");
     }
 
-    // Determine risk tier
     let level = "low";
     let badge = "Low Risk Signals";
     let headline = "No obvious scam patterns detected";
@@ -965,9 +841,21 @@
     }
   }
 
+  /* -------------------- Auth Display & Sign Out -------------------- */
+  function renderUserAccountUI() {
+    const label = state.user.name + " (" + state.user.maskedIdentifier + ")";
+    document.getElementById("header-user-badge").textContent = "✓ " + label;
+    document.getElementById("dashboard-user-label").textContent = label;
+  }
+
+  function signOut() {
+    stopSpeech();
+    AUTH.setCurrentUser(null);
+    window.location.href = "index.html?signedout=1";
+  }
+
   /* -------------------- Event Wiring -------------------- */
   function bindEvents() {
-    // Audience switcher
     document.querySelectorAll(".audience-pill").forEach((pill) => {
       pill.addEventListener("click", () => {
         state.audience = pill.dataset.audience;
@@ -976,7 +864,6 @@
       });
     });
 
-    // Scam filters & search
     document.querySelectorAll(".filter-tab").forEach((tab) => {
       tab.addEventListener("click", () => {
         state.scamCategory = tab.dataset.category;
@@ -990,7 +877,6 @@
       renderScams();
     });
 
-    // Modal controls
     document.getElementById("modal-close").addEventListener("click", closeScamModal);
     document.getElementById("modal-backdrop").addEventListener("click", closeScamModal);
     document.addEventListener("keydown", (e) => {
@@ -1012,7 +898,6 @@
       speakText(text);
     });
 
-    // Simulator controls
     document.getElementById("btn-mark-scam").addEventListener("click", () => {
       evaluateSimulatorChoice(true);
     });
@@ -1037,7 +922,6 @@
       );
     });
 
-    // Message checker
     document.getElementById("analyze-btn").addEventListener("click", runChecker);
     document.getElementById("clear-checker-btn").addEventListener("click", () => {
       document.getElementById("checker-input").value = "";
@@ -1053,7 +937,6 @@
       });
     });
 
-    // Checklist reset
     document.getElementById("reset-checklist-btn").addEventListener("click", () => {
       state.checkedItems = {};
       saveState();
@@ -1061,7 +944,6 @@
       updateDashboard();
     });
 
-    // Quiz controls
     document.getElementById("quiz-next-btn").addEventListener("click", () => {
       if (state.quizIndex < DATA.quizQuestions.length - 1) {
         state.quizIndex += 1;
@@ -1086,7 +968,6 @@
       speakText(text);
     });
 
-    // Read-aloud buttons for hero & emergency
     document.getElementById("hero-read-btn").addEventListener("click", () => {
       const c = DATA.audienceContent[state.audience];
       speakText(
@@ -1103,634 +984,11 @@
       );
     });
 
-    // Print safety reference
     document.getElementById("print-guide-btn").addEventListener("click", () => window.print());
     document.getElementById("print-certificate-btn").addEventListener("click", () => window.print());
 
-    // Auth Portal & Sign-Out events
-    bindAuthEvents();
-  }
-
-  /* -------------------- Separate Auth Portal (Login / Register / Forgot / Verify) -------------------- */
-  const authFlow = {
-    view: "login", // "login" | "register" | "forgot" | "verify"
-    methods: {
-      login: "gmail",
-      register: "gmail",
-      forgot: "gmail"
-    },
-    pendingOtp: null, // { purpose, returnView, payload, maskedIdentifier, code, expiresAt, resendAvailableAt, attemptsLeft }
-    resetUserId: null,
-    timerId: null
-  };
-
-  function generateOtpCode() {
-    if (window.crypto && typeof window.crypto.getRandomValues === "function") {
-      const buf = new Uint32Array(1);
-      window.crypto.getRandomValues(buf);
-      return String(100000 + (buf[0] % 900000));
-    }
-    return String(Math.floor(100000 + Math.random() * 900000));
-  }
-
-  function maskGmail(email) {
-    const [local, domain = "gmail.com"] = email.split("@");
-    if (local.length <= 2) return local[0] + "***@" + domain;
-    return local.slice(0, 2) + "***" + local.slice(-1) + "@" + domain;
-  }
-
-  function maskPhone(countryCode, digits) {
-    const visible = digits.slice(-4);
-    const hiddenLen = Math.max(4, digits.length - 4);
-    return countryCode + " " + "•".repeat(hiddenLen) + visible;
-  }
-
-  function showAuthBanners({ error = "", success = "" } = {}) {
-    const errEl = document.getElementById("auth-error-banner");
-    const okEl = document.getElementById("auth-success-banner");
-
-    if (error) {
-      errEl.textContent = error;
-      errEl.classList.remove("hidden");
-    } else {
-      errEl.textContent = "";
-      errEl.classList.add("hidden");
-    }
-
-    if (success) {
-      okEl.textContent = success;
-      okEl.classList.remove("hidden");
-    } else {
-      okEl.textContent = "";
-      okEl.classList.add("hidden");
-    }
-  }
-
-  function setContactMethod(formKey, method) {
-    authFlow.methods[formKey] = method;
-    const isGmail = method === "gmail";
-    document.querySelectorAll('.method-tab[data-form="' + formKey + '"]').forEach((btn) => {
-      btn.classList.toggle("is-active", btn.dataset.method === method);
-    });
-    const prefix = formKey === "register" ? "reg" : formKey;
-    document.getElementById(prefix + "-gmail-group").classList.toggle("hidden", !isGmail);
-    document.getElementById(prefix + "-phone-group").classList.toggle("hidden", isGmail);
-    showAuthBanners();
-  }
-
-  function readAndValidateContact(formKey) {
-    const method = authFlow.methods[formKey];
-    const prefix = formKey === "register" ? "reg" : formKey;
-
-    if (method === "gmail") {
-      const email = document.getElementById(prefix + "-gmail").value.trim().toLowerCase();
-      if (!/^[a-z0-9._%+-]+@(gmail\.com|googlemail\.com)$/.test(email)) {
-        return {
-          ok: false,
-          focusId: prefix + "-gmail",
-          error: "Please enter a valid @gmail.com address."
-        };
-      }
-      return {
-        ok: true,
-        userId: "gmail:" + email,
-        method: "gmail",
-        identifier: email,
-        maskedIdentifier: maskGmail(email)
-      };
-    }
-
-    const code = document.getElementById(prefix + "-country-code").value;
-    const digits = document.getElementById(prefix + "-phone").value.replace(/\D/g, "");
-    const needsTen = code === "+91" || code === "+1";
-    if ((needsTen && digits.length !== 10) || (!needsTen && (digits.length < 7 || digits.length > 15))) {
-      return {
-        ok: false,
-        focusId: prefix + "-phone",
-        error: needsTen
-          ? "Please enter a valid 10-digit mobile number."
-          : "Please enter a valid phone number (7 to 15 digits)."
-      };
-    }
-    const fullPhone = code + digits;
-    return {
-      ok: true,
-      userId: "phone:" + fullPhone,
-      method: "phone",
-      identifier: fullPhone,
-      maskedIdentifier: maskPhone(code, digits),
-      countryCode: code,
-      digits
-    };
-  }
-
-  function prefillLoginFromContact(contact) {
-    setContactMethod("login", contact.method);
-    if (contact.method === "gmail") {
-      document.getElementById("login-gmail").value = contact.identifier;
-    } else if (contact.countryCode && contact.digits) {
-      document.getElementById("login-country-code").value = contact.countryCode;
-      document.getElementById("login-phone").value = contact.digits;
-    }
-    document.getElementById("login-password").value = "";
-  }
-
-  function clearOtpTimer() {
-    if (authFlow.timerId) {
-      clearInterval(authFlow.timerId);
-      authFlow.timerId = null;
-    }
-  }
-
-  function showAuthView(viewName, banners = {}) {
-    authFlow.view = viewName;
-    if (viewName !== "verify") {
-      clearOtpTimer();
-    }
-
-    const modeTabs = document.getElementById("auth-mode-tabs");
-    const showTopTabs = viewName === "login" || viewName === "register";
-    modeTabs.classList.toggle("hidden", !showTopTabs);
-
-    document.getElementById("nav-tab-login").classList.toggle("is-active", viewName === "login");
-    document.getElementById("nav-tab-login").setAttribute("aria-selected", String(viewName === "login"));
-    document.getElementById("nav-tab-register").classList.toggle("is-active", viewName === "register");
-    document.getElementById("nav-tab-register").setAttribute("aria-selected", String(viewName === "register"));
-
-    ["login", "register", "forgot", "verify"].forEach((name) => {
-      document.getElementById("view-" + name).classList.toggle("hidden", name !== viewName);
-    });
-
-    if (viewName === "forgot" && !authFlow.resetUserId) {
-      document.getElementById("forgot-step-identify").classList.remove("hidden");
-      document.getElementById("forgot-step-reset").classList.add("hidden");
-    }
-
-    showAuthBanners(banners);
-  }
-
-  function updateOtpCountdowns() {
-    if (!authFlow.pendingOtp) return;
-    const now = Date.now();
-    const remainSec = Math.max(0, Math.ceil((authFlow.pendingOtp.expiresAt - now) / 1000));
-    const mins = String(Math.floor(remainSec / 60)).padStart(2, "0");
-    const secs = String(remainSec % 60).padStart(2, "0");
-
-    document.getElementById("otp-expiry-text").textContent =
-      remainSec > 0 ? "Expires in " + mins + ":" + secs : "Code expired";
-
-    const resendBtn = document.getElementById("resend-otp-btn");
-    const resendWait = Math.max(0, Math.ceil((authFlow.pendingOtp.resendAvailableAt - now) / 1000));
-    if (resendWait > 0) {
-      resendBtn.disabled = true;
-      resendBtn.textContent = "Resend (" + resendWait + "s)";
-    } else {
-      resendBtn.disabled = false;
-      resendBtn.textContent = "Resend Code";
-    }
-  }
-
-  function startOtpVerification({ purpose, returnView, maskedIdentifier, payload }) {
-    const now = Date.now();
-    const code = generateOtpCode();
-    authFlow.pendingOtp = {
-      purpose,
-      returnView,
-      maskedIdentifier,
-      payload,
-      code,
-      expiresAt: now + 120 * 1000,
-      resendAvailableAt: now + 15 * 1000,
-      attemptsLeft: 5
-    };
-
-    const titles = {
-      register: "Verify Your Registration",
-      login: "Verify Your Login (2FA)",
-      forgot: "Verify Password Reset"
-    };
-    document.getElementById("verify-title").textContent = titles[purpose] || "Verify Your Code";
-    document.getElementById("verify-subtitle").textContent =
-      "Enter the 6-digit verification code for " + maskedIdentifier + ".";
-    document.getElementById("demo-otp-code").textContent = code;
-    document.getElementById("verify-otp-input").value = "";
-
-    showAuthView("verify");
-    clearOtpTimer();
-    updateOtpCountdowns();
-    authFlow.timerId = setInterval(updateOtpCountdowns, 1000);
-    document.getElementById("verify-otp-input").focus();
-  }
-
-  function updatePasswordStrengthHint(pw) {
-    const hint = document.getElementById("reg-pw-strength");
-    if (!pw) {
-      hint.textContent = "Tip: Mix letters, numbers, and symbols.";
-      return;
-    }
-    let score = 0;
-    if (pw.length >= 8) score += 1;
-    if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score += 1;
-    if (/\d/.test(pw)) score += 1;
-    if (/[^A-Za-z0-9]/.test(pw)) score += 1;
-
-    if (pw.length < 6) {
-      hint.textContent = "Too short — enter at least 6 characters.";
-    } else if (score <= 1) {
-      hint.textContent = "Password strength: Weak (add numbers or uppercase letters).";
-    } else if (score <= 2) {
-      hint.textContent = "Password strength: Good (adding a symbol makes it stronger).";
-    } else {
-      hint.textContent = "Password strength: Strong!";
-    }
-  }
-
-  function syncPortalVisibility() {
-    const authPortal = document.getElementById("auth-portal");
-    const appShell = document.getElementById("app-shell");
-    const isSignedIn = Boolean(state.user && state.user.verified);
-
-    authPortal.classList.toggle("hidden", isSignedIn);
-    appShell.classList.toggle("hidden", !isSignedIn);
-
-    if (isSignedIn) {
-      const label = state.user.name + " (" + state.user.maskedIdentifier + ")";
-      document.getElementById("header-user-badge").textContent = "✓ " + label;
-      document.getElementById("dashboard-user-label").textContent = label;
-    } else {
-      document.getElementById("header-user-badge").textContent = "";
-      document.getElementById("dashboard-user-label").textContent = "";
-    }
-  }
-
-  function enterAppWithAccount(account) {
-    const store = loadAccountStore();
-    store.currentUserId = account.userId;
-    store.accounts[account.userId] = account;
-    saveAccountStore(store);
-
-    state.user = account;
-    applyAccountProgress(account);
-    applyAudience();
-    renderSimulator();
-    renderChecklist();
-    state.quizIndex = 0;
-    state.quizScore = 0;
-    renderQuizQuestion();
-    updateDashboard();
-    syncPortalVisibility();
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
-  function signOutToPortal() {
-    stopSpeech();
-    const store = loadAccountStore();
-    store.currentUserId = null;
-    saveAccountStore(store);
-
-    state.user = null;
-    applyAccountProgress(null);
-    document.getElementById("login-password").value = "";
-    syncPortalVisibility();
-    showAuthView("login", {
-      success: "You have signed out safely. Log in anytime to reopen SafeShield."
-    });
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
-  function bindAuthEvents() {
-    // Top Login / Register tabs + navigation links
-    document.getElementById("nav-tab-login").addEventListener("click", () => {
-      authFlow.resetUserId = null;
-      showAuthView("login");
-    });
-    document.getElementById("nav-tab-register").addEventListener("click", () => {
-      authFlow.resetUserId = null;
-      showAuthView("register");
-    });
-    document.getElementById("goto-register-btn").addEventListener("click", () => {
-      showAuthView("register");
-    });
-    document.getElementById("goto-login-btn").addEventListener("click", () => {
-      showAuthView("login");
-    });
-    document.getElementById("goto-forgot-btn").addEventListener("click", () => {
-      authFlow.resetUserId = null;
-      showAuthView("forgot");
-    });
-    document.getElementById("forgot-back-login-btn").addEventListener("click", () => {
-      authFlow.resetUserId = null;
-      showAuthView("login");
-    });
-
-    // Gmail / Phone switcher buttons across Login, Register, Forgot Password
-    document.querySelectorAll(".method-tab").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        setContactMethod(btn.dataset.form, btn.dataset.method);
-      });
-    });
-
-    // Shared Show/Hide password toggles
-    document.querySelectorAll(".pw-toggle-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const input = document.getElementById(btn.dataset.togglePw);
-        const showing = input.type === "text";
-        input.type = showing ? "password" : "text";
-        btn.textContent = showing ? "Show" : "Hide";
-      });
-    });
-
-    // Live password strength indicator on registration
-    document.getElementById("reg-password").addEventListener("input", (e) => {
-      updatePasswordStrengthHint(e.target.value);
-    });
-
-    // Register form submit -> validates & starts OTP verification
-    document.getElementById("register-form").addEventListener("submit", (e) => {
-      e.preventDefault();
-      showAuthBanners();
-
-      const name = document.getElementById("reg-name").value.trim();
-      const track = document.getElementById("reg-track").value;
-      const password = document.getElementById("reg-password").value;
-      const confirmPw = document.getElementById("reg-confirm-password").value;
-
-      if (name.length < 2) {
-        showAuthBanners({ error: "Please enter your full name (at least 2 characters)." });
-        document.getElementById("reg-name").focus();
-        return;
-      }
-
-      const contact = readAndValidateContact("register");
-      if (!contact.ok) {
-        showAuthBanners({ error: contact.error });
-        document.getElementById(contact.focusId).focus();
-        return;
-      }
-
-      const store = loadAccountStore();
-      if (store.accounts[contact.userId]) {
-        showAuthBanners({
-          error: "An account already exists for this " + (contact.method === "gmail" ? "Gmail" : "phone number") + ". Please Log In or use Forgot Password."
-        });
-        return;
-      }
-
-      if (password.length < 6) {
-        showAuthBanners({ error: "Password must be at least 6 characters long." });
-        document.getElementById("reg-password").focus();
-        return;
-      }
-      if (password !== confirmPw) {
-        showAuthBanners({ error: "Passwords do not match. Please check both fields." });
-        document.getElementById("reg-confirm-password").focus();
-        return;
-      }
-
-      startOtpVerification({
-        purpose: "register",
-        returnView: "register",
-        maskedIdentifier: contact.maskedIdentifier,
-        payload: { contact, name, track, password }
-      });
-    });
-
-    // Login form submit -> validates password & optionally runs OTP verification, then opens app
-    document.getElementById("login-form").addEventListener("submit", (e) => {
-      e.preventDefault();
-      showAuthBanners();
-
-      const contact = readAndValidateContact("login");
-      if (!contact.ok) {
-        showAuthBanners({ error: contact.error });
-        document.getElementById(contact.focusId).focus();
-        return;
-      }
-
-      const password = document.getElementById("login-password").value;
-      if (!password) {
-        showAuthBanners({ error: "Please enter your password." });
-        document.getElementById("login-password").focus();
-        return;
-      }
-
-      const store = loadAccountStore();
-      const account = store.accounts[contact.userId];
-      if (!account) {
-        showAuthBanners({
-          error: "No account found for " + contact.maskedIdentifier + ". Please Register first."
-        });
-        return;
-      }
-
-      const enteredHash = sha256Hex(account.salt + ":" + password);
-      if (enteredHash !== account.passwordHash) {
-        showAuthBanners({
-          error: "Incorrect password. Please try again or click 'Forgot Password?'."
-        });
-        document.getElementById("login-password").focus();
-        return;
-      }
-
-      const requireOtp = document.getElementById("login-require-otp").checked;
-      if (requireOtp) {
-        startOtpVerification({
-          purpose: "login",
-          returnView: "login",
-          maskedIdentifier: account.maskedIdentifier,
-          payload: { account, contact }
-        });
-      } else {
-        enterAppWithAccount(account);
-      }
-    });
-
-    // Forgot password Step 1 -> find account & send OTP
-    document.getElementById("forgot-identify-form").addEventListener("submit", (e) => {
-      e.preventDefault();
-      showAuthBanners();
-
-      const contact = readAndValidateContact("forgot");
-      if (!contact.ok) {
-        showAuthBanners({ error: contact.error });
-        document.getElementById(contact.focusId).focus();
-        return;
-      }
-
-      const store = loadAccountStore();
-      const account = store.accounts[contact.userId];
-      if (!account) {
-        showAuthBanners({
-          error: "No registered account found for " + contact.maskedIdentifier + "."
-        });
-        return;
-      }
-
-      startOtpVerification({
-        purpose: "forgot",
-        returnView: "forgot",
-        maskedIdentifier: account.maskedIdentifier,
-        payload: { account, contact }
-      });
-    });
-
-    // Forgot password Step 2 -> save new password after OTP verification
-    document.getElementById("forgot-reset-form").addEventListener("submit", (e) => {
-      e.preventDefault();
-      showAuthBanners();
-
-      if (!authFlow.resetUserId) {
-        showAuthView("forgot", { error: "Please verify your account first." });
-        return;
-      }
-
-      const newPw = document.getElementById("reset-password").value;
-      const confirmPw = document.getElementById("reset-confirm-password").value;
-      if (newPw.length < 6) {
-        showAuthBanners({ error: "New password must be at least 6 characters long." });
-        document.getElementById("reset-password").focus();
-        return;
-      }
-      if (newPw !== confirmPw) {
-        showAuthBanners({ error: "New passwords do not match." });
-        document.getElementById("reset-confirm-password").focus();
-        return;
-      }
-
-      const store = loadAccountStore();
-      const account = store.accounts[authFlow.resetUserId];
-      if (!account) {
-        showAuthView("forgot", { error: "Account not found. Please try again." });
-        return;
-      }
-
-      const newSalt = makeSalt();
-      account.salt = newSalt;
-      account.passwordHash = sha256Hex(newSalt + ":" + newPw);
-      store.accounts[account.userId] = account;
-      saveAccountStore(store);
-
-      const prefillContact = {
-        method: account.method,
-        identifier: account.identifier
-      };
-      if (account.method === "phone" && account.countryCode && account.digits) {
-        prefillContact.countryCode = account.countryCode;
-        prefillContact.digits = account.digits;
-      }
-
-      authFlow.resetUserId = null;
-      document.getElementById("reset-password").value = "";
-      document.getElementById("reset-confirm-password").value = "";
-      prefillLoginFromContact(prefillContact);
-      showAuthView("login", {
-        success: "✓ Password updated successfully! Log in with your new password to open SafeShield."
-      });
-    });
-
-    // Shared OTP verification controls
-    document.getElementById("autofill-otp-btn").addEventListener("click", () => {
-      if (!authFlow.pendingOtp) return;
-      document.getElementById("verify-otp-input").value = authFlow.pendingOtp.code;
-      document.getElementById("verify-otp-input").focus();
-    });
-
-    document.getElementById("resend-otp-btn").addEventListener("click", () => {
-      if (!authFlow.pendingOtp || Date.now() < authFlow.pendingOtp.resendAvailableAt) return;
-      startOtpVerification({
-        purpose: authFlow.pendingOtp.purpose,
-        returnView: authFlow.pendingOtp.returnView,
-        maskedIdentifier: authFlow.pendingOtp.maskedIdentifier,
-        payload: authFlow.pendingOtp.payload
-      });
-    });
-
-    document.getElementById("verify-back-btn").addEventListener("click", () => {
-      const target = authFlow.pendingOtp ? authFlow.pendingOtp.returnView : "login";
-      authFlow.pendingOtp = null;
-      showAuthView(target);
-    });
-
-    document.getElementById("verify-otp-form").addEventListener("submit", (e) => {
-      e.preventDefault();
-      if (!authFlow.pendingOtp) return;
-
-      const entered = document.getElementById("verify-otp-input").value.replace(/\D/g, "");
-      if (Date.now() > authFlow.pendingOtp.expiresAt) {
-        showAuthBanners({ error: "This verification code expired. Click 'Resend Code' for a new one." });
-        return;
-      }
-      if (authFlow.pendingOtp.attemptsLeft <= 0) {
-        showAuthBanners({ error: "Too many wrong attempts. Please click 'Resend Code'." });
-        return;
-      }
-      if (entered.length !== 6) {
-        showAuthBanners({ error: "Please enter all 6 digits of the verification code." });
-        return;
-      }
-      if (entered !== authFlow.pendingOtp.code) {
-        authFlow.pendingOtp.attemptsLeft -= 1;
-        showAuthBanners({
-          error:
-            authFlow.pendingOtp.attemptsLeft > 0
-              ? "Incorrect code. " + authFlow.pendingOtp.attemptsLeft + " attempts remaining."
-              : "Too many wrong attempts. Please click 'Resend Code'."
-        });
-        return;
-      }
-
-      const { purpose, payload } = authFlow.pendingOtp;
-      authFlow.pendingOtp = null;
-      clearOtpTimer();
-
-      if (purpose === "register") {
-        const { contact, name, track, password } = payload;
-        const salt = makeSalt();
-        const newAccount = {
-          userId: contact.userId,
-          method: contact.method,
-          identifier: contact.identifier,
-          maskedIdentifier: contact.maskedIdentifier,
-          countryCode: contact.countryCode || "",
-          digits: contact.digits || "",
-          name,
-          audience: track,
-          salt,
-          passwordHash: sha256Hex(salt + ":" + password),
-          verified: true,
-          checkedItems: {},
-          simAnswered: {},
-          lastQuizScore: null,
-          createdAt: new Date().toISOString()
-        };
-
-        const store = loadAccountStore();
-        store.accounts[newAccount.userId] = newAccount;
-        saveAccountStore(store);
-
-        document.getElementById("register-form").reset();
-        updatePasswordStrengthHint("");
-        prefillLoginFromContact(contact);
-        showAuthView("login", {
-          success:
-            "✓ Account registered and verified! Enter your password below to log in and open SafeShield."
-        });
-      } else if (purpose === "login") {
-        enterAppWithAccount(payload.account);
-      } else if (purpose === "forgot") {
-        authFlow.resetUserId = payload.account.userId;
-        showAuthView("forgot");
-        document.getElementById("forgot-step-identify").classList.add("hidden");
-        document.getElementById("forgot-step-reset").classList.remove("hidden");
-        document.getElementById("forgot-reset-target").textContent =
-          "Verified " + payload.account.maskedIdentifier + ". Set a new password below.";
-        document.getElementById("reset-password").focus();
-      }
-    });
-
-    // Sign-out buttons inside opened app
-    document.getElementById("logout-btn").addEventListener("click", signOutToPortal);
-    document.getElementById("dashboard-logout-btn").addEventListener("click", signOutToPortal);
+    document.getElementById("logout-btn").addEventListener("click", signOut);
+    document.getElementById("dashboard-logout-btn").addEventListener("click", signOut);
   }
 
   /* -------------------- Boot -------------------- */
@@ -1739,15 +997,13 @@
     applyAccessibility();
     setupAccessibilityControls();
     bindEvents();
+    renderUserAccountUI();
     applyAudience();
     renderSimulator();
     renderChecklist();
     renderQuizQuestion();
     updateDashboard();
-    syncPortalVisibility();
-    if (!state.user) {
-      showAuthView("login");
-    }
+    document.getElementById("app-shell").classList.remove("hidden");
   }
 
   init();

@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en" data-font-size="normal" data-contrast="standard">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SafeShield — Create Account</title>
+  <meta name="description" content="Register and verify your email or phone number to access SafeShield Cyber Safety and Digital Fraud Awareness." />
+  <link rel="stylesheet" href="styles.css" />
+  <script defer src="auth-config.js"></script>
+  <script defer src="auth-shared.js"></script>
+  <script defer src="auth-pages.js"></script>
+</head>
+<body data-auth-page="register">
+  <main class="auth-portal">
+    <div class="container auth-portal-grid">
+      <div class="auth-showcase">
+        <div class="auth-brand-row">
+          <span class="brand-icon" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+              <path d="m9 12 2 2 4-4" />
+            </svg>
+          </span>
+          <div class="brand-text">
+            <strong>SafeShield</strong>
+            <small>Cyber Safety &amp; Fraud Awareness</small>
+          </div>
+        </div>
+
+        <h1>Create Your Verified Cyber Safety Account.</h1>
+        <p class="auth-showcase-lead">
+          Choose your learning track (<strong>Students &amp; Youth</strong>, <strong>Senior Citizens</strong>, or <strong>Everyone</strong>), verify with a 6-digit OTP, and track your readiness progress.
+        </p>
+
+        <div class="auth-feature-list">
+          <div class="auth-feature-item">
+            <strong>Step 1: Register Details</strong>
+            <span>Enter your name, email or phone number, and create a strong password.</span>
+          </div>
+          <div class="auth-feature-item">
+            <strong>Step 2: 6-Digit OTP Verification</strong>
+            <span>Verify your email or phone number with a timed 6-digit verification code.</span>
+          </div>
+          <div class="auth-feature-item">
+            <strong>Step 3: Log In &amp; Open App</strong>
+            <span>Sign in on the Login page to unlock all scams, simulator, checker, checklist, and quiz tools.</span>
+          </div>
+        </div>
+
+        <div class="auth-helpline-box">
+          <strong>Need urgent fraud help?</strong> Call your bank directly and dial <strong>1930</strong> (India) or your local cybercrime helpline.
+        </div>
+      </div>
+
+      <div class="auth-card">
+        <div class="auth-card-a11y">
+          <span class="auth-a11y-label">Display:</span>
+          <button type="button" class="auth-a11y-btn is-active" data-size="normal" aria-pressed="true">A</button>
+          <button type="button" class="auth-a11y-btn" data-size="large" aria-pressed="false">A+</button>
+          <button type="button" class="auth-a11y-btn" data-size="xlarge" aria-pressed="false">A++</button>
+          <button type="button" id="auth-contrast-toggle" class="auth-a11y-btn" aria-pressed="false">High Contrast</button>
+        </div>
+
+        <nav class="auth-mode-tabs" aria-label="Authentication pages">
+          <a href="index.html" class="auth-mode-tab">Login</a>
+          <a href="register.html" class="auth-mode-tab is-active" aria-current="page">Register</a>
+        </nav>
+
+        <div id="auth-success-banner" class="auth-banner auth-banner-success hidden" role="status" aria-live="polite"></div>
+        <div id="auth-error-banner" class="auth-banner auth-banner-error hidden" role="alert"></div>
+
+        <!-- Registration Form Panel -->
+        <div id="primary-panel">
+          <h2 class="auth-heading">Register for SafeShield</h2>
+          <p class="auth-subtext">Register using your email address or mobile phone number.</p>
+
+          <div class="method-tabs" role="group" aria-label="Registration contact method">
+            <button type="button" class="method-tab is-active" data-method="email">Email</button>
+            <button type="button" class="method-tab" data-method="phone">Phone Number</button>
+          </div>
+
+          <form id="register-form" class="auth-form" novalidate>
+            <div class="form-row-grid">
+              <div class="form-field">
+                <label for="reg-name">Full Name</label>
+                <input type="text" id="reg-name" maxlength="40" placeholder="e.g., Aarav or Lakshmi" autocomplete="name" />
+              </div>
+              <div class="form-field">
+                <label for="reg-track">Learning Track</label>
+                <select id="reg-track">
+                  <option value="all">Everyone / Family</option>
+                  <option value="student">Students &amp; Youth</option>
+                  <option value="senior">Senior Citizens</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="email-group" class="form-field">
+              <label for="contact-email">Email Address</label>
+              <input type="email" id="contact-email" placeholder="yourname@gmail.com" autocomplete="email" />
+            </div>
+
+            <div id="phone-group" class="form-field hidden">
+              <label for="contact-phone">Phone Number</label>
+              <div class="phone-input-row">
+                <select id="contact-country-code" aria-label="Country code">
+                  <option value="+91">+91 (IN)</option>
+                  <option value="+1">+1 (US/CA)</option>
+                  <option value="+44">+44 (UK)</option>
+                  <option value="+61">+61 (AU)</option>
+                  <option value="+971">+971 (UAE)</option>
+                  <option value="+65">+65 (SG)</option>
+                </select>
+                <input type="tel" id="contact-phone" inputmode="numeric" maxlength="15" placeholder="9876543210" autocomplete="tel-national" />
+              </div>
+            </div>
+
+            <div class="form-field">
+              <label for="reg-password">Create Password (min 6 characters)</label>
+              <div class="pw-wrap">
+                <input type="password" id="reg-password" minlength="6" placeholder="Create a strong password" autocomplete="new-password" />
+                <button type="button" class="pw-toggle-btn" data-toggle-pw="reg-password">Show</button>
+              </div>
+              <small id="reg-pw-strength" class="field-hint">Tip: Mix letters, numbers, and symbols.</small>
+            </div>
+
+            <div class="form-field">
+              <label for="reg-confirm-password">Confirm Password</label>
+              <div class="pw-wrap">
+                <input type="password" id="reg-confirm-password" minlength="6" placeholder="Re-enter password" autocomplete="new-password" />
+                <button type="button" class="pw-toggle-btn" data-toggle-pw="reg-confirm-password">Show</button>
+              </div>
+            </div>
+
+            <button type="submit" id="reg-submit-btn" class="btn btn-primary btn-block">Register &amp; Send Verification Code</button>
+          </form>
+
+          <p class="auth-switch-note">
+            Already registered? <a href="index.html" class="text-link-btn">Log in here</a>
+          </p>
+        </div>
+
+        <!-- OTP Verification Panel -->
+        <div id="otp-panel" class="hidden">
+          <h2 class="auth-heading">Verify Your Registration</h2>
+          <p id="otp-target-text" class="auth-subtext"></p>
+
+          <div class="demo-otp-box" role="status" aria-live="polite">
+            <div class="demo-otp-top">
+              <span id="otp-mode-badge" class="demo-otp-label">Demo OTP Mode</span>
+              <span id="otp-expiry-text" class="otp-expiry-text">Expires in 02:00</span>
+            </div>
+            <p id="otp-delivery-notice" class="otp-delivery-notice"></p>
+            <div id="demo-otp-code-row" class="demo-otp-code-row">
+              <strong id="demo-otp-code" class="demo-otp-code mono">000000</strong>
+              <button type="button" id="autofill-otp-btn" class="btn btn-secondary btn-sm">Auto-Fill Code</button>
+            </div>
+          </div>
+
+          <form id="otp-form" class="auth-form" novalidate>
+            <div class="form-field">
+              <label for="otp-input">Enter 6-Digit Verification Code</label>
+              <input type="text" id="otp-input" class="otp-input mono" inputmode="numeric" maxlength="6" placeholder="••••••" autocomplete="one-time-code" />
+            </div>
+
+            <div class="verify-actions-row">
+              <button type="submit" id="verify-otp-btn" class="btn btn-safe">Verify &amp; Complete Registration</button>
+              <button type="button" id="resend-otp-btn" class="btn btn-secondary btn-sm">Resend Code</button>
+              <button type="button" id="otp-back-btn" class="btn btn-ghost btn-sm">&larr; Edit Details</button>
+            </div>
+          </form>
+
+          <div class="auth-safety-tip">
+            <strong>Safety Reminder:</strong> Never share a real verification OTP with anyone over calls, SMS, or WhatsApp.
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</body>
+</html>
