@@ -588,7 +588,7 @@
 
     const urlRegex = /(https?:\/\/[^\s]+|www\.[^\s]+)/gi;
     const urls = text.match(urlRegex) || [];
-    const riskyTlds = [".xyz", ".top", ".click", ".tk", ".ml", ".ga", ".online", ".shop", ".club"];
+    const riskyTlds = [".xyz", ".top", ".click", ".tk", ".ml", ".ga", ".online", ".shop", ".club", ".invalid"];
     const shorteners = ["bit.ly", "tinyurl.com", "t.co", "rb.gy", "is.gd", "cutt.ly"];
 
     urls.forEach((url) => {
@@ -609,7 +609,7 @@
         riskPoints += 2;
         findings.push("Shortened URL (" + url + ") hides the real destination website.");
       }
-      if (/(sbi|hdfc|icici|axis|paytm|amazon|google|govt|kyc).*[.-](verify|login|update|secure|support)/i.test(uLower)) {
+      if (/(bank|pay|wallet|govt|kyc|shop|portal|card).*[.-](verify|login|update|secure|support|check)/i.test(uLower)) {
         riskPoints += 3;
         findings.push("Possible lookalike brand wording inside URL (" + url + "). Verify the exact root domain.");
       }
