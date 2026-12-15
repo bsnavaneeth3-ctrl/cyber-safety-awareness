@@ -64,7 +64,7 @@ window.SAFESHIELD_DATA = {
       howItWorks:
         "They dress in fake uniforms, show forged arrest warrants, and keep victims isolated on Skype or WhatsApp video for hours ('digital arrest'), pressuring them to transfer savings into a 'verification account'.",
       example:
-        "\"Your FedEx parcel to Thailand contained illegal items. Stay on this Skype video call and transfer ₹2,00,000 for RBI verification or police will arrive in 30 minutes.\"",
+        "\"Your Courier Express parcel to Thailand contained illegal items. Stay on this video call and transfer ₹2,00,000 for verification or police will arrive in 30 minutes.\"",
       redFlags: [
         "Government or police officers demanding you stay on a live video call.",
         "Threats of immediate arrest unless you transfer money for 'verification'.",
@@ -85,9 +85,9 @@ window.SAFESHIELD_DATA = {
       howItWorks:
         "The link opens a lookalike bank page that steals your net-banking password, card details, and OTP—or downloads a malicious APK file onto Android phones.",
       example:
-        "\"Dear Customer, your SBI YONO KYC is suspended today. Click http://sbi-kyc-update99.xyz immediately to avoid account freeze.\"",
+        "\"Dear Customer, your Sample Bank KYC is suspended today. Click http://example-bank-kyc.invalid/update immediately to avoid account freeze.\"",
       redFlags: [
-        "Shortened links or strange domains (.xyz, .top, .info) instead of the bank's official domain.",
+        "Shortened links or strange domains (.xyz, .top, .invalid, .info) instead of the bank's official domain.",
         "Extreme urgency ('blocked in 2 hours', 'tonight at 9 PM').",
         "Sent from a personal 10-digit mobile number instead of an official bank sender ID."
       ],
@@ -106,10 +106,10 @@ window.SAFESHIELD_DATA = {
       howItWorks:
         "After a fake 5-minute chat interview or form, they send an offer letter with a stolen corporate logo and ask for ₹999–₹5,000 for onboarding, training kits, or ID verification.",
       example:
-        "\"Congratulations! You are selected for Google Remote Data Intern (₹25,000/month). Pay ₹1,499 refundable ID registration fee before 5 PM.\"",
+        "\"Congratulations! You are selected for TechCorp Remote Data Intern (₹25,000/month). Pay ₹1,499 refundable ID registration fee before 5 PM.\"",
       redFlags: [
         "Legitimate employers never ask candidates to pay money to get hired.",
-        "Offer letter comes from a free Gmail/Outlook address rather than a company domain.",
+        "Offer letter comes from a free webmail address rather than an official company domain.",
         "Selection happens with zero real interview."
       ],
       whatToDo:
@@ -148,7 +148,7 @@ window.SAFESHIELD_DATA = {
       howItWorks:
         "Social media ads or forwarded WhatsApp messages promise guaranteed laptops or cash grants for students, leading to lookalike forms asking for Aadhaar, bank passbook, and UPI payment.",
       example:
-        "\"PM Student Free Laptop & ₹15,000 Grant 2026: Apply on govt-scholarship-apply.online before midnight!\"",
+        "\"PM Student Free Laptop & ₹15,000 Grant 2026: Apply on student-grant-sample.invalid before midnight!\"",
       redFlags: [
         "Non-official domain (official Indian govt portals end in .gov.in or .nic.in).",
         "Promises of guaranteed money or free gadgets for all students.",
@@ -251,13 +251,13 @@ window.SAFESHIELD_DATA = {
       sender: "+91-98310-44218",
       subject: "",
       body:
-        "URGENT: Your Bank Account & PAN KYC has expired today. Your debit card will be BLOCKED at 8:00 PM. Update immediately: http://bank-kyc-verify-now.xyz/login",
+        "URGENT: Your Bank Account & PAN KYC has expired today. Your debit card will be BLOCKED at 8:00 PM. Update immediately: http://bank-kyc-check.invalid/update",
       isScam: true,
       explanation:
-        "This is a classic phishing SMS. Real banks do not send KYC links from personal 10-digit mobile numbers or use '.xyz' domains with countdown threats.",
+        "This is a classic phishing SMS. Real banks do not send KYC links from personal 10-digit mobile numbers or use suspicious non-bank domains with countdown threats.",
       clues: [
         "Sender is a regular 10-digit mobile number (+91-98310...) instead of an official bank header.",
-        "Suspicious domain 'bank-kyc-verify-now.xyz' is not an official bank website.",
+        "Suspicious domain 'bank-kyc-check.invalid' is not an official bank website.",
         "Uses fear and a fake deadline ('BLOCKED at 8:00 PM') to make you rush."
       ]
     },
@@ -268,7 +268,7 @@ window.SAFESHIELD_DATA = {
       sender: "HR Priya (Campus Hiring)",
       subject: "",
       body:
-        "Hello! Your resume was shortlisted for a Remote Software & Data Intern role (Stipend ₹22,000/month). No interview required! To receive your offer letter and company laptop, please pay a refundable ₹1,250 verification fee via UPI to hr-onboarding@okicici within 2 hours.",
+        "Hello! Your resume was shortlisted for a Remote Software & Data Intern role (Stipend ₹22,000/month). No interview required! To receive your offer letter and company laptop, please pay a refundable ₹1,250 verification fee via UPI to hr-onboarding@exampleupi within 2 hours.",
       isScam: true,
       explanation:
         "This is a fake internship fee scam. Legitimate companies never skip interviews and never ask candidates to pay a fee to get hired or receive a laptop.",
@@ -282,10 +282,10 @@ window.SAFESHIELD_DATA = {
       id: "sim-3",
       channel: "SMS",
       target: "Everyone",
-      sender: "HDFCBK",
+      sender: "EXMBNK",
       subject: "",
       body:
-        "Info: Your Credit Card statement for Nov 2026 is generated. Total due: Rs. 4,210.00. Due date: 18 Dec 2026. View in the official HDFC MobileBanking App. Never share OTP/PIN with anyone.",
+        "Info: Your Credit Card statement for Nov 2026 is generated. Total due: Rs. 4,210.00. Due date: 18 Dec 2026. View in the official ExampleBank Mobile App. Never share OTP/PIN with anyone.",
       isScam: false,
       explanation:
         "This is a safe, standard informational alert. Notice it does NOT include a suspicious login link, does NOT ask for an OTP or immediate transfer, and tells you to use the official app directly.",
@@ -319,13 +319,13 @@ window.SAFESHIELD_DATA = {
       sender: "support@university-portal-help.com",
       subject: "Action Required: Student Email Storage Full",
       body:
-        "Dear Student,\nYour university email has reached 99% capacity. All assignments and exam admit cards will bounce today. Click below to verify your student password and keep your account active:\nhttps://login-edu-verify.top/auth",
+        "Dear Student,\nYour university email has reached 99% capacity. All assignments and exam admit cards will bounce today. Click below to confirm your student password and keep your account active:\nhttps://campus-portal-sample.invalid/check",
       isScam: true,
       explanation:
-        "This is a credential-harvesting phishing email aimed at stealing university logins. Look closely at both the sender domain and the '.top' destination URL.",
+        "This is a credential-harvesting phishing email aimed at stealing university logins. Look closely at both the sender domain and the external destination URL.",
       clues: [
         "Sender uses a generic external domain ('university-portal-help.com'), not your real college '.edu' or '.ac.in' domain.",
-        "Login link points to 'login-edu-verify.top', a classic credential theft domain.",
+        "Destination link points to 'campus-portal-sample.invalid', not your real college portal.",
         "Threatens exam admit cards bouncing today to create panic."
       ]
     },
@@ -349,9 +349,9 @@ window.SAFESHIELD_DATA = {
 
   checkerSamples: {
     kyc:
-      "Dear Customer, your SBI KYC is expired! Update now at http://sbi-kyc-verify-now.xyz/login within 2 hours or your bank account and debit card will be blocked. Share OTP to confirm.",
+      "Dear Customer, your Sample Bank KYC is expired! Update now at http://example-bank-kyc.invalid/update within 2 hours or your bank account and debit card will be blocked. Share OTP to confirm.",
     job:
-      "Congrats! Selected for Amazon Remote Intern Rs 30,000/month. Pay Rs 1,499 refundable registration fee via UPI to hr-team@okaxis immediately. Limited slots!",
+      "Congrats! Selected for TechCorp Remote Intern Rs 30,000/month. Pay Rs 1,499 refundable registration fee via UPI to hr-team@exampleupi immediately. Limited slots!",
     support:
       "Your electricity bill is unpaid and power will be disconnected tonight. Call 9876501234 and install AnyDesk QuickSupport so our officer can verify your payment.",
     safe:
@@ -502,10 +502,10 @@ window.SAFESHIELD_DATA = {
       question:
         "Which website address is most likely the genuine portal for an Indian government scholarship?",
       options: [
-        "http://free-govt-laptop-scholarship.xyz",
-        "https://scholarships-apply-now.com",
+        "http://free-laptop-grant.invalid",
+        "https://grant-apply-sample.invalid",
         "https://scholarships.gov.in",
-        "http://gov-scholarship.blogspot.com"
+        "http://scholarship-blog.invalid"
       ],
       correctIndex: 2,
       explanation:
